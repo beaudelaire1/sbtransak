@@ -1,0 +1,56 @@
+[project]
+name = "sbtransak"
+version = "0.1.0"
+description = "Plateforme commerciale automobile et pièces détachées — SB Transak Guyane"
+requires-python = ">=3.14"
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+# SPEC.md et ARCHITECTURE.md font foi et ne sont jamais modifiés, pas même par le formateur.
+extend-exclude = ["**/migrations/*", "node_modules", "staticfiles", ".venv", "SPEC.md", "ARCHITECTURE.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "SIM", "C4", "BLE"]
+ignore = ["S101", "DJ001"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = ["S105", "S106", "S108"]
+"config/settings/*" = ["F405"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["apps", "tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore:No directory at:UserWarning"]
+
+# Frontières entre modules (ARCHITECTURE.md §4.2, règle R3). Vérifiées en CI.
+[tool.importlinter]
+root_packages = ["apps"]
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Couches : un module ne dépend jamais d'une couche supérieure"
+type = "layers"
+layers = [
+    "apps.storefront | apps.account | apps.backoffice",
+    "apps.notifications | apps.reporting",
+    "apps.billing",
+    "apps.sales",
+    "apps.crm",
+    "apps.procurement | apps.registry",
+    "apps.inventory",
+    "apps.vehicles | apps.parts",
+    "apps.catalog",
+    "apps.autodata",
+    "apps.parties | apps.content",
+    "apps.identity",
+    "apps.core",
+]
+# Les tests composent des scénarios complets (un véhicule prêt, puis du stock) : ils ne sont pas du
+# code de production et peuvent traverser les couches. Le code applicatif reste contrôlé.
+ignore_imports = ["apps.*.tests.** -> apps.**"]

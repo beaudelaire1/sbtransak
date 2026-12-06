@@ -1,0 +1,35 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Stock · {{ product.title }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:stock' %}">Stock</a> · {{ product.sku }}</p>
+<h1 class="display text-[clamp(1.8rem,3.6vw,3rem)]">{{ product.title }}</h1>
+<div class="mt-6 grid gap-4 sm:grid-cols-4">
+  <div class="card"><p class="text-sm text-muted">Physique</p><p class="stat mt-2">{{ availability.on_hand|default:0 }}</p></div>
+  <div class="card"><p class="text-sm text-muted">Alloué</p><p class="stat mt-2">{{ availability.allocated|default:0 }}</p></div>
+  <div class="card"><p class="text-sm text-muted">Disponible</p><p class="stat mt-2 text-gold">{% if availability %}{{ availability.available }}{% else %}0{% endif %}</p></div>
+  {% if with_costs %}<div class="card"><p class="text-sm text-muted">Coût moyen (PMP)</p><p class="stat mt-2 text-2xl">{{ availability.average_cost|default:0|euros }}</p></div>{% endif %}
+</div>
+{% if can_edit %}
+<div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+  <form class="card grid gap-4 md:grid-cols-2" method="post" action="{% url 'backoffice:stock_adjust' product.id %}">{% csrf_token %}
+    <h2 class="text-lg font-bold md:col-span-2">{% if availability %}Ajustement{% else %}Stock initial{% endif %}</h2>
+    <input type="hidden" name="tracking" value="{{ tracking }}">
+    {% include "backoffice/components/fields.html" with form=adjust_form %}
+    <p class="text-xs text-muted md:col-span-2">Chaque variation est un mouvement du grand livre, jamais modifiable. Une erreur se corrige par une contre-passation.{% if tracking == "SERIAL" %} Article suivi à l'unité : quantité 0 ou 1.{% endif %}</p>
+    <div class="md:col-span-2"><button class="btn btn-sm" type="submit">Enregistrer le mouvement</button></div>
+  </form>
+  {% if tracking == "BULK" %}<form class="card grid content-start gap-4" method="post" action="{% url 'backoffice:stock_minimum' product.id %}">{% csrf_token %}<h2 class="text-lg font-bold">Seuil d'alerte</h2><input type="hidden" name="tracking" value="{{ tracking }}">{% include "backoffice/components/fields.html" with form=minimum_form %}<button class="btn btn-ghost btn-sm justify-self-start" type="submit">Enregistrer</button></form>{% endif %}
+</div>
+{% endif %}
+{% if allocations %}
+<section class="card mt-6"><h2 class="mb-3 text-lg font-bold">Allocations</h2>
+<table class="data-table"><tbody>{% for a in allocations %}<tr><td>{{ a.holder }}</td><td>{{ a.quantity }}</td><td><span class="badge{% if a.status == 'ACTIVE' %} badge-gold{% endif %}">{{ a.status_label }}</span></td><td class="text-sm text-muted">{% if a.expires_at %}expire le {{ a.expires_at|date:"d/m/Y H:i" }}{% endif %}</td><td>{% if can_edit and a.status == "ACTIVE" %}<form method="post" action="{% url 'backoffice:allocation_release' a.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-ghost btn-sm" type="submit">Libérer</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></section>
+{% endif %}
+<section class="card mt-6"><h2 class="mb-3 text-lg font-bold">Grand livre</h2>
+<div class="overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Date</th><th scope="col">Mouvement</th><th scope="col">Physique</th><th scope="col">Alloué</th>{% if with_costs %}<th scope="col">Coût unitaire</th>{% endif %}<th scope="col">Motif</th><th scope="col">Par</th><th scope="col"></th></tr></thead>
+  <tbody>{% for m in movements %}<tr><td class="whitespace-nowrap text-sm">{{ m.occurred_at|date:"d/m/Y H:i" }}</td><td>{{ m.kind_label }}{% if m.reference %}<br><span class="text-xs text-muted">{{ m.reference }}</span>{% endif %}</td><td>{% if m.delta_on_hand > 0 %}+{% endif %}{{ m.delta_on_hand }}</td><td>{% if m.delta_allocated > 0 %}+{% endif %}{{ m.delta_allocated }}</td>{% if with_costs %}<td class="text-sm">{{ m.unit_cost|euros }}</td>{% endif %}<td class="text-sm">{{ m.reason_label }}{% if m.comment %}<br><span class="text-muted">{{ m.comment }}</span>{% endif %}</td><td class="text-xs text-muted">{{ m.actor_email }}</td>
+  <td>{% if can_edit and m.kind == "ADJUSTMENT" and not m.corrected %}<form class="flex gap-1" method="post" action="{% url 'backoffice:stock_correct' product.id m.id %}">{% csrf_token %}<input class="form-control w-36 text-xs" name="comment" placeholder="Motif" aria-label="Motif de la contre-passation" required><button class="btn btn-ghost btn-sm" type="submit">Contre-passer</button></form>{% elif m.corrected %}<span class="text-xs text-muted">Contre-passé</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="8" class="text-muted">Aucun mouvement.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

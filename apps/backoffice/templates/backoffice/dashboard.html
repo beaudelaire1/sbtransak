@@ -1,0 +1,155 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<p class="kicker">Pilotage</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Tableau de bord</h1>
+    <p class="mt-2 text-sm text-muted">Bonjour {{ user.get_short_name|default:user.email }}. {% if roles %}Rôles : {{ roles|join:", " }}.{% else %}Aucun rôle attribué : contactez le super administrateur.{% endif %}</p>
+  </div>
+  {% if kpi is not None %}<a class="btn btn-ghost btn-sm" href="{% url 'backoffice:indicators' %}">{% icon "chart-column" %} Indicateurs</a>{% endif %}
+</div>
+
+{% if unpublished_legal %}<p class="banner mt-6" role="status">Pages légales jamais publiées : {{ unpublished_legal|join:", " }}. Le site ne peut pas ouvrir sans elles. <a class="font-semibold underline" href="{% url 'backoffice:content' %}">Compléter</a></p>{% endif %}
+
+<section class="mt-8" aria-labelledby="d-todo">
+  <h2 id="d-todo" class="mb-3 text-lg font-bold">À traiter</h2>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <a class="card dash-card" href="{% url 'backoffice:notifications' %}">
+      <p class="dash-label">Notifications non lues</p>
+      <p class="stat mt-3{% if unread_notifications %} text-gold{% endif %}">{{ unread_notifications|default:0 }}</p>
+      <p class="mt-2 text-xs text-muted">Alertes adressées à vous ou à votre rôle.</p>
+    </a>
+    {% if new_inquiries is not None %}
+    <a class="card dash-card" href="{% url 'backoffice:inquiries' %}">
+      <p class="dash-label">Demandes nouvelles</p>
+      <p class="stat mt-3{% if new_inquiries %} text-gold{% endif %}">{{ new_inquiries }}</p>
+      <p class="mt-2 text-xs text-muted">Non attribuées : <strong>{{ unassigned }}</strong>{% if escalated %} · <span class="text-danger">{{ escalated }} en retard de réponse</span>{% endif %}</p>
+    </a>
+    {% endif %}
+    {% if follow_ups is not None %}
+    <a class="card dash-card" href="{% url 'backoffice:follow_ups' %}">
+      <p class="dash-label">Relances du jour</p>
+      <p class="stat mt-3{% if follow_ups %} text-gold{% endif %}">{{ follow_ups|length }}</p>
+      <p class="mt-2 text-xs text-muted">Prospects ouverts : <strong>{{ open_leads_value|euros }}</strong></p>
+    </a>
+    {% endif %}
+    {% if selling %}
+    <a class="card dash-card" href="{% url 'backoffice:orders' %}">
+      <p class="dash-label">Commandes à confirmer</p>
+      <p class="stat mt-3{% if selling.orders_to_confirm %} text-gold{% endif %}">{{ selling.orders_to_confirm }}</p>
+      <p class="mt-2 text-xs text-muted">Devis envoyés en attente : <strong>{{ selling.quotes_sent }}</strong></p>
+    </a>
+    <a class="card dash-card" href="{% url 'backoffice:fulfillments' %}">
+      <p class="dash-label">Retraits et livraisons à traiter</p>
+      <p class="stat mt-3">{{ selling.fulfillments_open }}</p>
+      <p class="mt-2 text-xs text-muted">Retours en cours : <strong class="{% if selling.returns_open %}text-gold{% endif %}">{{ selling.returns_open }}</strong></p>
+    </a>
+    {% endif %}
+    {% if billing %}
+    <a class="card dash-card" href="{% url 'backoffice:invoices' %}?statut=DRAFT">
+      <p class="dash-label">Factures à émettre</p>
+      <p class="stat mt-3{% if billing.invoice_drafts %} text-gold{% endif %}">{{ billing.invoice_drafts }}</p>
+      <p class="mt-2 text-xs text-muted">Commandes remises à facturer : <strong>{{ billing.orders_to_invoice }}</strong></p>
+    </a>
+    {% endif %}
+    {% if can_decide %}
+    <a class="card dash-card" href="{% url 'backoffice:settings' %}#verrous">
+      <p class="dash-label">Décisions métier en attente</p>
+      <p class="stat mt-3{% if pending_gates %} text-gold{% endif %}">{{ pending_gates }}<span class="text-lg text-muted"> / 21</span></p>
+      <p class="mt-2 text-xs text-muted">Les fonctions concernées restent verrouillées jusqu'à la décision.</p>
+    </a>
+    {% endif %}
+  </div>
+</section>
+
+{% if kpi is not None or low_stock is not None or purchasing is not None %}
+<section class="mt-8" aria-labelledby="d-activity">
+  <h2 id="d-activity" class="mb-3 text-lg font-bold">Activité et stock</h2>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {% if kpi is not None %}
+    <a class="card dash-card" href="{% url 'backoffice:indicators' %}">
+      <p class="dash-label">{% if kpi %}CA facturé HT · ce mois-ci{% else %}Indicateurs{% endif %}</p>
+      <p class="stat mt-3">{% if kpi %}{{ kpi.invoiced|euros:"0" }}{% else %}—{% endif %}</p>
+      <p class="mt-2 text-xs text-muted">{% if kpi %}Encaissé : <strong>{{ kpi.cash_in|euros:"0" }}</strong>{% else %}Ventes, devis, commandes, stock et délais.{% endif %}</p>
+    </a>
+    {% endif %}
+    {% if low_stock is not None %}
+    <a class="card dash-card" href="{% url 'backoffice:stock' %}?vue=alerte">
+      <p class="dash-label">Pièces sous le seuil · au jour</p>
+      <p class="stat mt-3{% if low_stock %} text-danger{% endif %}">{{ low_stock|length }}</p>
+      <p class="mt-2 text-xs text-muted">Disponible inférieur ou égal au seuil minimal.</p>
+    </a>
+    {% endif %}
+    {% if purchasing is not None %}
+    <a class="card dash-card" href="{% url 'backoffice:purchase_orders' %}">
+      <p class="dash-label">Commandes fournisseurs en cours</p>
+      <p class="stat mt-3">{{ purchasing.0 }}</p>
+      <p class="mt-2 text-xs text-muted">Réceptions à valider : <strong class="{% if purchasing.1 %}text-gold{% endif %}">{{ purchasing.1 }}</strong></p>
+    </a>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if staff_count is not None or outbox %}
+<section class="mt-8" aria-labelledby="d-admin">
+  <h2 id="d-admin" class="mb-3 text-lg font-bold">Administration</h2>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {% if staff_count is not None %}
+    <a class="card dash-card" href="{% url 'backoffice:staff' %}">
+      <p class="dash-label">Collaborateurs</p>
+      <p class="stat mt-3">{{ staff_count }}</p>
+      <p class="mt-2 text-xs text-muted">Comptes, rôles et double authentification.</p>
+    </a>
+    {% endif %}
+    {% if outbox %}
+    <a class="card dash-card" href="{% url 'backoffice:supervision' %}">
+      <p class="dash-label">Exploitation</p>
+      <p class="stat mt-3{% if issues or emails.failed %} text-danger{% endif %}">{% if issues or emails.failed %}{{ issues|length|add:emails.failed }} alerte(s){% else %}OK{% endif %}</p>
+      <p class="mt-2 text-xs text-muted">{% for issue in issues %}{{ issue.label }} : {{ issue.count }} · {% endfor %}{{ emails.failed }} e-mail(s) en échec</p>
+    </a>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+  {% if inquiries is not None or follow_ups %}
+  <div class="grid min-w-0 grid-cols-1 content-start gap-6">
+    {% if inquiries is not None %}
+    <section class="card" aria-labelledby="d-inquiries">
+      <div class="flex items-center justify-between gap-4"><h2 id="d-inquiries" class="text-lg font-bold">Dernières demandes</h2><a class="text-sm font-semibold hover:text-gold" href="{% url 'backoffice:inquiries' %}">Tout voir</a></div>
+      {% include "backoffice/_inquiry_table.html" %}
+    </section>
+    {% endif %}
+    {% if follow_ups %}
+    <section class="card" aria-labelledby="d-followups">
+      <div class="flex items-center justify-between gap-4"><h2 id="d-followups" class="text-lg font-bold">Mes relances</h2><a class="text-sm font-semibold hover:text-gold" href="{% url 'backoffice:follow_ups' %}">Tout voir</a></div>
+      <ul class="mt-4 grid gap-3 text-sm">{% for fu in follow_ups|slice:":8" %}<li class="border-b border-line pb-3"><span class="{% if fu.overdue %}font-semibold text-danger{% endif %}">{{ fu.due_at|date:"d/m H:i" }}</span> · {% if fu.lead_id %}<a class="hover:text-gold" href="{% url 'backoffice:lead_detail' fu.lead_id %}">{{ fu.lead_title }}</a>{% endif %} · {{ fu.party_name }}{% if fu.notes %}<br><span class="text-xs text-muted">{{ fu.notes }}</span>{% endif %}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="grid min-w-0 grid-cols-1 content-start gap-6">
+    <section class="card" aria-labelledby="d-notifs">
+      <div class="flex items-center justify-between gap-4"><h2 id="d-notifs" class="text-lg font-bold">Notifications</h2><a class="text-sm font-semibold hover:text-gold" href="{% url 'backoffice:notifications' %}">Tout voir</a></div>
+      <ul class="mt-4 grid gap-3 text-sm">
+        {% for n in notifications %}
+        <li class="border-b border-line pb-3{% if n.is_read %} opacity-60{% endif %}">{% if n.link %}<a class="font-semibold hover:text-gold" href="{{ n.link }}">{{ n.title }}</a>{% else %}<span class="font-semibold">{{ n.title }}</span>{% endif %}<br><span class="text-xs text-muted">{{ n.created_at|date:"d/m/Y H:i" }}</span></li>
+        {% empty %}<li class="text-muted">Rien de nouveau.</li>{% endfor %}
+      </ul>
+    </section>
+    {% if activity is not None %}
+    <section class="card" aria-labelledby="d-audit">
+      <div class="flex items-center justify-between gap-4"><h2 id="d-audit" class="text-lg font-bold">Activité récente</h2><a class="text-sm font-semibold hover:text-gold" href="{% url 'backoffice:audit' %}">Journal</a></div>
+      <ul class="mt-4 grid gap-3 text-sm">
+        {% for e in activity %}
+        <li class="border-b border-line pb-3"><code class="text-gold-light">{{ e.action }}</code> · {{ e.actor }}<br><span class="text-xs text-muted">{{ e.at|date:"d/m/Y H:i" }}</span></li>
+        {% empty %}<li class="text-muted">Aucune activité.</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

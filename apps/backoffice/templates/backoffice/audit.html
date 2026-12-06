@@ -1,0 +1,39 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Journal d'audit{% endblock %}
+{% block content %}
+<p class="kicker">Administration</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Journal d'audit</h1>
+<p class="mt-2 text-sm text-muted">Ajout seul : aucune entrée ne peut être modifiée ni supprimée.</p>
+<form class="card mt-6 grid gap-4 !p-5 md:grid-cols-[2fr_1.5fr_1fr_1fr_auto] md:items-end" method="get" hx-get="{% url 'backoffice:audit' %}" hx-target="#contenu" hx-select="#contenu" hx-swap="outerHTML" hx-push-url="true">
+  {% include "components/field.html" with field=form.q %}
+  {% include "components/field.html" with field=form.actor %}
+  {% include "components/field.html" with field=form.since %}
+  {% include "components/field.html" with field=form.until %}
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-8 overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Acteur</th><th scope="col">Objet</th><th scope="col">Requête</th></tr></thead>
+    <tbody>
+      {% for e in page %}
+      <tr>
+        <td class="whitespace-nowrap">{{ e.at|date:"d/m/Y H:i:s" }}</td>
+        <td><code>{{ e.action }}</code></td>
+        <td>{{ e.actor }}<br><span class="text-xs text-muted">{{ e.ip }}</span></td>
+        <td class="text-sm">{{ e.entity_type }}<br><span class="text-xs text-muted">{{ e.entity_id }}</span>{% if e.changes %}<details class="mt-1"><summary class="cursor-pointer text-xs text-gold-light">Détail</summary><pre class="mt-1 max-w-md whitespace-pre-wrap text-xs text-muted">{{ e.changes|pprint }}</pre></details>{% endif %}</td>
+        <td class="text-xs text-muted">{{ e.request_id|truncatechars:14 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="py-10 text-center text-muted">Aucune entrée.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.has_other_pages %}
+<nav class="mt-6 flex gap-3" aria-label="Pagination">
+  {% if page.has_previous %}<a class="btn btn-ghost btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">← Plus récentes</a>{% endif %}
+  <span class="self-center text-sm text-muted">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">Plus anciennes →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Votre commande {{ number }} est prête.{% if method == "DELIVERY" %} Nous vous contactons pour convenir de la livraison.{% else %} Vous pouvez venir la retirer en agence{% if business.address %} : {{ business.address }}{% endif %}. Pensez à vous munir d'une pièce d'identité.{% endif %}
+{% for l in lines %}
+- {{ l.label }}{% if l.quantity > 1 %} × {{ l.quantity }}{% endif %}{% endfor %}
+{% if business.opening_hours %}
+Horaires :
+{{ business.opening_hours }}{% endif %}{% if balance %}
+
+Reste à régler à la remise : {{ balance }}.{% endif %}
+
+À très bientôt,
+L'équipe {{ business.trade_name }}
+{% endautoescape %}

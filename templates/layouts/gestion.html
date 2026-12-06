@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  {% include "layouts/_head.html" %}
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Gestion{% endblock %} — {{ business.trade_name }}</title>
+</head>
+<body class="bg-ink" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <div class="gestion-shell" x-data="gestionNav" :class="shellClass" @keydown.escape.window="close">
+    <aside class="gestion-side" id="gestion-menu" aria-label="Menu de la gestion">
+      <a class="gestion-brand" href="{% url 'backoffice:dashboard' %}"><span class="logo text-lg">SB <b>TRANSAK</b></span><span class="gestion-brand-sub">Espace de gestion</span></a>
+      {% url 'backoffice:dashboard' as u_dash %}{% url 'backoffice:inquiries' as u_inq %}{% url 'backoffice:settings' as u_set %}{% url 'backoffice:audit' as u_audit %}{% url 'backoffice:notifications' as u_notif %}{% url 'backoffice:staff' as u_staff %}{% url 'backoffice:supervision' as u_sup %}
+      <nav class="gestion-nav" aria-label="Sections de la gestion">
+        <a href="{{ u_dash }}" {% if request.path == u_dash %}aria-current="page"{% endif %}>{% icon "layout-dashboard" %}<span>Tableau de bord</span></a>
+        <a href="{{ u_notif }}" {% if request.path == u_notif %}aria-current="page"{% endif %}>{% icon "bell" %}<span>Notifications</span></a>
+        {% url 'backoffice:vehicles' as u_veh %}{% url 'backoffice:parts' as u_parts %}{% url 'backoffice:catalogue' as u_cat %}{% url 'backoffice:reference' as u_ref %}{% url 'backoffice:fitments' as u_fit %}{% url 'backoffice:stock' as u_stock %}{% url 'backoffice:leads' as u_leads %}{% url 'backoffice:follow_ups' as u_fu %}{% url 'backoffice:content' as u_content %}{% url 'backoffice:import' as u_import %}
+        {% if perms.crm.view_inquiry or perms.crm.view_lead %}<p class="gestion-nav-title">Clients</p>{% endif %}
+        {% if perms.crm.view_inquiry %}<a href="{{ u_inq }}" {% if u_inq in request.path %}aria-current="page"{% endif %}>{% icon "inbox" %}<span>Demandes</span></a>{% endif %}
+        {% if perms.crm.view_lead %}<a href="{{ u_leads }}" {% if u_leads in request.path %}aria-current="page"{% endif %}>{% icon "user-plus" %}<span>Prospects</span></a>
+        <a href="{{ u_fu }}" {% if u_fu in request.path %}aria-current="page"{% endif %}>{% icon "clock" %}<span>Relances</span></a>{% endif %}
+        {% url 'backoffice:customers' as u_cust %}{% url 'backoffice:quotes' as u_quotes %}{% url 'backoffice:orders' as u_orders %}{% url 'backoffice:fulfillments' as u_exe %}{% url 'backoffice:returns' as u_ret %}
+        {% if perms.parties.view_customers or perms.sales.view_sales %}<p class="gestion-nav-title">Ventes</p>{% endif %}
+        {% if perms.parties.view_customers %}<a href="{{ u_cust }}" {% if u_cust in request.path %}aria-current="page"{% endif %}>{% icon "users" %}<span>Clients et tiers</span></a>{% endif %}
+        {% if perms.sales.view_sales %}<a href="{{ u_quotes }}" {% if u_quotes in request.path %}aria-current="page"{% endif %}>{% icon "file-text" %}<span>Devis</span></a>
+        <a href="{{ u_orders }}" {% if u_orders in request.path %}aria-current="page"{% endif %}>{% icon "shopping-bag" %}<span>Commandes</span></a>
+        <a href="{{ u_exe }}" {% if u_exe in request.path %}aria-current="page"{% endif %}>{% icon "truck" %}<span>Retraits et livraisons</span></a>
+        <a href="{{ u_ret }}" {% if u_ret in request.path %}aria-current="page"{% endif %}>{% icon "refresh-cw" %}<span>Retours</span></a>{% endif %}
+        {% url 'backoffice:invoices' as u_inv %}{% url 'backoffice:payments' as u_pay %}{% url 'backoffice:accounting_exports' as u_exp %}
+        {% if perms.billing.view_billing or perms.billing.export_accounting %}<p class="gestion-nav-title">Facturation</p>{% endif %}
+        {% if perms.billing.view_billing %}<a href="{{ u_inv }}" {% if u_inv in request.path %}aria-current="page"{% endif %}>{% icon "receipt" %}<span>Factures et avoirs</span></a>
+        <a href="{{ u_pay }}" {% if u_pay in request.path %}aria-current="page"{% endif %}>{% icon "wallet" %}<span>Règlements</span></a>{% endif %}
+        {% if perms.billing.export_accounting %}<a href="{{ u_exp }}" {% if u_exp in request.path %}aria-current="page"{% endif %}>{% icon "download" %}<span>Exports comptables</span></a>{% endif %}
+        {% if perms.catalog.view_product %}<p class="gestion-nav-title">Catalogue</p>
+        <a href="{{ u_veh }}" {% if u_veh in request.path %}aria-current="page"{% endif %}>{% icon "car" %}<span>Véhicules</span></a>
+        <a href="{{ u_parts }}" {% if u_parts in request.path %}aria-current="page"{% endif %}>{% icon "package" %}<span>Pièces</span></a>
+        <a href="{{ u_fit }}" {% if u_fit in request.path %}aria-current="page"{% endif %}>{% icon "layers" %}<span>Compatibilités</span></a>
+        <a href="{{ u_cat }}" {% if u_cat in request.path %}aria-current="page"{% endif %}>{% icon "tag" %}<span>Catégories, marques, promotions</span></a>
+        <a href="{{ u_ref }}" {% if u_ref in request.path %}aria-current="page"{% endif %}>{% icon "archive" %}<span>Référentiel véhicules</span></a>{% endif %}
+        {% if perms.inventory.view_stock %}<a href="{{ u_stock }}" {% if u_stock in request.path %}aria-current="page"{% endif %}>{% icon "boxes" %}<span>Stock</span></a>{% endif %}
+        {% url 'backoffice:purchase_orders' as u_buy %}{% url 'backoffice:direct_purchase_create' as u_direct %}{% url 'backoffice:register' as u_reg %}
+        {% if perms.procurement.view_procurement or perms.procurement.record_direct_purchase or perms.registry.view_register %}<p class="gestion-nav-title">Achats</p>{% endif %}
+        {% if perms.procurement.view_procurement %}<a href="{{ u_buy }}" {% if u_buy in request.path and u_direct not in request.path %}aria-current="page"{% endif %}>{% icon "shopping-cart" %}<span>Commandes et réceptions</span></a>{% endif %}
+        {% if perms.procurement.record_direct_purchase %}<a href="{{ u_direct }}" {% if request.path == u_direct %}aria-current="page"{% endif %}>{% icon "hand-coins" %}<span>Rachat à un particulier</span></a>{% endif %}
+        {% if perms.registry.view_register %}<a href="{{ u_reg }}" {% if u_reg in request.path %}aria-current="page"{% endif %}>{% icon "clipboard-list" %}<span>Registre de police</span></a>{% endif %}
+        {% url 'backoffice:indicators' as u_kpi %}
+        {% if perms.reporting.view_reports or perms.reporting.view_financials %}<p class="gestion-nav-title">Pilotage</p>
+        <a href="{{ u_kpi }}" {% if u_kpi in request.path %}aria-current="page"{% endif %}>{% icon "chart-column" %}<span>Indicateurs</span></a>{% endif %}
+        {% if perms.content.manage_content or perms.catalog.change_product or perms.catalog.manage_prices or perms.crm.manage_leads %}<p class="gestion-nav-title">Site et données</p>{% endif %}
+        {% if perms.content.manage_content %}<a href="{{ u_content }}" {% if u_content in request.path %}aria-current="page"{% endif %}>{% icon "pencil" %}<span>Contenus</span></a>{% endif %}
+        {% if perms.catalog.change_product or perms.catalog.manage_prices or perms.crm.manage_leads %}<a href="{{ u_import }}" {% if u_import in request.path %}aria-current="page"{% endif %}>{% icon "arrow-up" %}<span>Imports Excel</span></a>{% endif %}
+        {% if perms.identity.view_users or perms.core.decide_gate or perms.core.manage_settings or perms.core.view_audit_log or perms.core.view_operations %}<p class="gestion-nav-title">Administration</p>{% endif %}
+        {% if perms.identity.view_users %}<a href="{{ u_staff }}" {% if request.path|slice:":21" == u_staff %}aria-current="page"{% endif %}>{% icon "user-cog" %}<span>Utilisateurs et rôles</span></a>{% endif %}
+        {% if perms.core.decide_gate or perms.core.manage_settings %}<a href="{{ u_set }}" {% if request.path == u_set %}aria-current="page"{% endif %}>{% icon "settings" %}<span>Paramètres et décisions</span></a>{% endif %}
+        {% if perms.core.view_audit_log %}<a href="{{ u_audit }}" {% if request.path == u_audit %}aria-current="page"{% endif %}>{% icon "shield-check" %}<span>Journal d'audit</span></a>{% endif %}
+        {% if perms.core.view_operations %}<a href="{{ u_sup }}" {% if request.path == u_sup %}aria-current="page"{% endif %}>{% icon "eye" %}<span>Supervision</span></a>{% endif %}
+      </nav>
+      <div class="gestion-side-foot">
+        <a href="{% url 'storefront:home' %}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Voir le site</span></a>
+        {% url 'backoffice:security' as u_secu %}<a href="{{ u_secu }}" {% if request.path == u_secu %}aria-current="page"{% endif %}>{% icon "user" %}<span>Mon compte et sécurité</span></a>
+      </div>
+    </aside>
+    <div class="gestion-overlay" @click="close" aria-hidden="true"></div>
+
+    <div class="gestion-main">
+      <header class="gestion-topbar">
+        <button type="button" class="gestion-icon-btn gestion-menu-btn" @click="toggle" :aria-expanded="expanded" aria-controls="gestion-menu">{% icon "menu" %}<span class="sr-only">Ouvrir le menu</span></button>
+        <nav aria-label="Fil d'Ariane"><ol class="gestion-crumbs">
+          <li><a href="{% url 'backoffice:dashboard' %}">Gestion</a></li>
+          <li aria-current="page" data-page-title></li>
+        </ol></nav>
+        <div class="ml-auto flex items-center gap-1.5">
+          <a class="gestion-icon-btn" href="{% url 'backoffice:notifications' %}">{% icon "bell" %}<span class="sr-only">Notifications</span>
+{% partialdef bell inline %}<span id="notification-bell" hx-get="{% url 'backoffice:notification_badge' %}" hx-trigger="notifications-changed from:body, every 60s" hx-swap="outerHTML">{% if unread_notifications %}<span class="gestion-dot" aria-label="{{ unread_notifications }} non lue(s)">{{ unread_notifications }}</span>{% endif %}</span>{% endpartialdef %}
+          </a>
+          <details class="gestion-user" x-data="userMenu" @click.outside="close">
+            <summary><span class="gestion-avatar" aria-hidden="true">{{ request.user.get_short_name|default:request.user.email|slice:":1"|upper }}</span><span class="gestion-user-name">{{ request.user.get_short_name|default:request.user.email }}</span>{% icon "chevron-down" %}</summary>
+            <div class="gestion-user-panel">
+              <p><strong>{{ request.user.get_full_name|default:request.user.email }}</strong>{{ request.user.email }}</p>
+              <a href="{% url 'backoffice:security' %}">{% icon "user" %}<span>Mon compte et sécurité</span></a>
+              <a href="{% url 'storefront:home' %}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Voir le site</span></a>
+              <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">{% icon "log-out" %}<span>Se déconnecter</span></button></form>
+            </div>
+          </details>
+        </div>
+      </header>
+      <main id="contenu" class="gestion-content" tabindex="-1">
+      {% include "components/messages.html" %}
+      <div aria-live="polite" id="notifications" class="sr-only"></div>
+      {% block before_content %}{% endblock %}{% block content %}{% endblock %}{% block after_content %}{% endblock %}
+      </main>
+      <footer class="gestion-footer">{{ business.trade_name }} · espace de gestion</footer>
+    </div>
+  </div>
+</body>
+</html>

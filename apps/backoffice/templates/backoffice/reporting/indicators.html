@@ -1,0 +1,71 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Indicateurs{% endblock %}
+{% block content %}
+<p class="kicker">Pilotage</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Indicateurs</h1>
+  <div class="flex flex-wrap gap-2">
+    <a class="btn btn-ghost btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}export=tableau&amp;format=xlsx">{% icon "download" %} Tableau (Excel)</a>
+    <a class="btn btn-ghost btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}export=historique&amp;format=xlsx">{% icon "download" %} Instantanés (Excel)</a>
+    <p class="basis-full text-right text-xs text-muted">Aussi en CSV : <a class="underline hover:text-gold" href="?{{ query }}{% if query %}&amp;{% endif %}export=tableau">tableau</a> · <a class="underline hover:text-gold" href="?{{ query }}{% if query %}&amp;{% endif %}export=historique">instantanés</a></p>
+  </div>
+</div>
+
+<form class="card mt-6 grid gap-4" method="get" aria-label="Période">
+  <nav class="flex flex-wrap gap-2" aria-label="Périodes">
+    {% for value, label in presets.items %}{% if value != "perso" %}
+    <a class="btn btn-sm{% if preset != value %} btn-ghost{% endif %}" href="?periode={{ value }}"{% if preset == value %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endif %}{% endfor %}
+  </nav>
+  <input type="hidden" name="periode" value="perso">
+  <div class="flex flex-wrap items-end gap-3">
+    <div class="field"><label for="id_debut">Début (période personnalisée)</label><input class="form-control" type="date" id="id_debut" name="debut" value="{{ current.start|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+    <div class="field"><label for="id_fin">Fin</label><input class="form-control" type="date" id="id_fin" name="fin" value="{{ current.end|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+    <button class="btn btn-sm" type="submit">Afficher la période</button>
+  </div>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <p class="text-sm text-muted">Période : {{ current.label }}. Comparaison : {{ previous.label }}. Heure de Cayenne. Les indicateurs « au jour » de la période précédente proviennent de l'instantané figé chaque nuit.</p>
+</form>
+
+{% for title, metrics in groups %}
+<section class="mt-8" aria-labelledby="g{{ forloop.counter }}">
+  <h2 id="g{{ forloop.counter }}" class="mb-3 text-lg font-bold">{{ title }}</h2>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {% for m in metrics %}
+    <article class="card">
+      <p class="text-xs tracking-[0.15em] text-muted uppercase">{{ m.metric.label }}{% if m.metric.scope == "instant" %} · au jour{% endif %}</p>
+      <p class="stat mt-3">{{ m.display }}</p>
+      <p class="mt-2 text-xs text-muted">
+        Précédente : <strong>{{ m.previous_display }}</strong>
+        {% if m.change is not None %}<span class="ml-1 font-semibold {% if m.trend == 'up' %}text-success{% elif m.trend == 'down' %}text-danger{% endif %}">{% if m.change > 0 %}+{% endif %}{{ m.change }} %</span>{% endif %}
+      </p>
+      <p class="mt-2 text-xs text-muted">{{ m.metric.help }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+<div class="mt-8 grid gap-6 lg:grid-cols-2">
+  <section class="card" aria-labelledby="popular">
+    <h2 id="popular" class="mb-3 text-lg font-bold">Pièces populaires (90 jours glissants)</h2>
+    {% if popular %}
+    <table class="data-table">
+      <thead><tr><th scope="col">Référence</th><th scope="col">Pièce</th><th scope="col" class="text-right">Quantité</th></tr></thead>
+      <tbody>{% for p in popular %}<tr><td>{{ p.sku }}</td><td>{{ p.title }}</td><td class="text-right">{{ p.quantity }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="text-sm text-muted">Aucune pièce remise sur la période.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="history">
+    <h2 id="history" class="mb-3 text-lg font-bold">Instantanés des 14 derniers jours</h2>
+    {% if history %}
+    <div class="overflow-x-auto">
+    <table class="data-table">
+      <thead><tr><th scope="col">Jour</th>{% for c in history_columns %}<th scope="col" class="text-right">{{ c.label }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for day, cells in history %}<tr><td>{{ day|date:"d/m" }}</td>{% for v in cells %}<td class="text-right">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    {% else %}<p class="text-sm text-muted">Le premier instantané sera figé cette nuit à 00 h 20.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "layouts/public.html" %}
+{% load sbt %}
+{% block title %}{% if outcome == "success" %}Merci{% else %}Paiement annulé{% endif %} — {{ business.trade_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="section pt-40">
+  <div class="wrap max-w-2xl reveal">
+    {% if outcome == "success" %}
+      <p class="kicker">Paiement transmis</p>
+      <h1 class="display text-[clamp(2.6rem,5.5vw,4.6rem)]">Merci pour<br><span class="text-gold">votre règlement.</span></h1>
+      <p class="mt-6 text-muted">Votre paiement pour la commande <strong class="text-cream">{{ order.number }}</strong> est en cours de confirmation par notre prestataire. Vous recevrez un e-mail dès qu'il sera enregistré ; aucune autre action n'est nécessaire.</p>
+    {% else %}
+      <p class="kicker">Paiement annulé</p>
+      <h1 class="display text-[clamp(2.6rem,5.5vw,4.6rem)]">Aucun montant<br><span class="text-gold">n'a été débité.</span></h1>
+      <p class="mt-6 text-muted">Le paiement de la commande <strong class="text-cream">{{ order.number }}</strong> n'a pas abouti. Vous pouvez réessayer quand vous le souhaitez.</p>
+      {% if due %}<a class="btn mt-8" href="{% url 'storefront:payment' token %}">Reprendre le paiement <span aria-hidden="true">↗</span></a>{% endif %}
+    {% endif %}
+    <p class="mt-10 text-sm text-muted">Une question ? <a class="text-cream hover:text-gold" href="{% url 'storefront:contact' %}">Contactez-nous</a>.</p>
+  </div>
+</section>
+{% endblock %}

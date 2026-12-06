@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050506">
+  <meta name="description"
+    content="SB Transak Guyane : vente et commande de véhicules neufs et d'occasion, pièces automobiles sur commande, transport de la France vers la Guyane.">
+  <title>SB Transak Guyane — Véhicules et pièces, de la France à la Guyane</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=Bebas+Neue&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050506;
+      --bg2: #0d0e11;
+      --line: #ffffff1f;
+      --tx: #f3f1ec;
+      --mut: #9a9a9f;
+      --gold: #d4b06a;
+      --r: 18px
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html {
+      scroll-behavior: smooth
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--tx);
+      font: 400 17px/1.6 Manrope, system-ui, sans-serif;
+      overflow-x: hidden
+    }
+
+    img {
+      display: block;
+      max-width: 100%
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none
+    }
+
+    a:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 4px;
+      border-radius: 6px
+    }
+
+    .wrap {
+      width: min(1240px, 92%);
+      margin: auto
+    }
+
+    .display {
+      font-family: 'Bebas Neue', Impact, sans-serif;
+      font-weight: 400;
+      letter-spacing: .01em;
+      line-height: .9
+    }
+
+    .btn {
+      display: inline-flex;
+      gap: .6em;
+      align-items: center;
+      padding: .95em 1.6em;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: .95rem;
+      background: var(--gold);
+      color: #16120a;
+      transition: .25s
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px #d4b06a44
+    }
+
+    .btn.ghost {
+      background: none;
+      color: var(--tx);
+      border: 1px solid var(--line)
+    }
+
+    .btn.ghost:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: none
+    }
+
+    header {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 20;
+      padding: 18px 0;
+      background: linear-gradient(#050506dd, #0500);
+      backdrop-filter: blur(6px)
+    }
+
+    header .wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center
+    }
+
+    .logo {
+      font-family: 'Bebas Neue';
+      font-size: 1.9rem;
+      letter-spacing: .06em
+    }
+
+    .logo b {
+      color: var(--gold);
+      font-weight: 400
+    }
+
+    nav {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+      font-size: .9rem;
+      font-weight: 600
+    }
+
+    nav a:not(.btn):hover {
+      color: var(--gold)
+    }
+
+    nav .btn {
+      padding: .7em 1.2em
+    }
+
+    /* hero */
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      display: grid;
+      align-items: end;
+      padding: 120px 0 70px;
+      isolation: isolate;
+      background: radial-gradient(70% 60% at 70% 45%, #2a2a30 0, #050506 70%)
+    }
+
+    .hero-img {
+      position: absolute;
+      inset: 0;
+      z-index: -1
+    }
+
+    .hero-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 72% 60%;
+      opacity: .9
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(90deg, #050506 12%, #0500 65%), linear-gradient(0deg, #050506 2%, #0500 40%)
+    }
+
+    .car-fallback {
+      position: absolute;
+      right: -4%;
+      bottom: 14%;
+      width: min(900px, 80vw);
+      z-index: -1;
+      opacity: .9
+    }
+
+    .kicker {
+      display: flex;
+      gap: .8rem;
+      align-items: center;
+      color: var(--gold);
+      font-weight: 700;
+      font-size: .78rem;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      margin-bottom: 1.4rem
+    }
+
+    .kicker::before {
+      content: "";
+      width: 46px;
+      height: 1px;
+      background: var(--gold)
+    }
+
+    h1 {
+      font-size: clamp(4rem, 13vw, 11.5rem)
+    }
+
+    h1 em {
+      font-style: normal;
+      color: transparent;
+      -webkit-text-stroke: 1.5px var(--tx)
+    }
+
+    .hero p.lead {
+      max-width: 520px;
+      margin: 1.8rem 0 2.2rem;
+      color: #cfccc4;
+      font-size: 1.1rem
+    }
+
+    .hero .acts {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap
+    }
+
+    .scroll {
+      position: absolute;
+      right: 4%;
+      bottom: 40px;
+      writing-mode: vertical-rl;
+      font-size: .7rem;
+      letter-spacing: .3em;
+      color: var(--mut);
+      text-transform: uppercase
+    }
+
+    /* marquee */
+    .marq {
+      border-block: 1px solid var(--line);
+      overflow: hidden;
+      background: var(--bg2)
+    }
+
+    .marq div {
+      display: flex;
+      gap: 3rem;
+      width: max-content;
+      padding: 1.1rem 0;
+      animation: m 28s linear infinite
+    }
+
+    .marq span {
+      font-family: 'Bebas Neue';
+      font-size: 2.2rem;
+      letter-spacing: .08em;
+      color: #ffffff55;
+      white-space: nowrap
+    }
+
+    .marq span:nth-child(even) {
+      color: var(--gold)
+    }
+
+    @keyframes m {
+      to {
+        transform: translateX(-50%)
+      }
+    }
+
+    section {
+      padding: clamp(80px, 11vw, 150px) 0
+    }
+
+    .sh {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 2rem;
+      flex-wrap: wrap;
+      margin-bottom: 3.2rem
+    }
+
+    .sh h2 {
+      font-size: clamp(3rem, 7vw, 6.2rem)
+    }
+
+    .sh p {
+      max-width: 380px;
+      color: var(--mut)
+    }
+
+    /* galerie */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px
+    }
+
+    .card {
+      position: relative;
+      border-radius: var(--r);
+      overflow: hidden;
+      min-height: 380px;
+      background: linear-gradient(135deg, #1b1c21, #0a0a0c);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: end;
+      padding: 26px;
+      isolation: isolate
+    }
+
+    .card:nth-child(1) {
+      grid-column: span 7;
+      min-height: 520px
+    }
+
+    .card:nth-child(2) {
+      grid-column: span 5;
+      min-height: 520px
+    }
+
+    .card:nth-child(3) {
+      grid-column: span 5
+    }
+
+    .card:nth-child(4) {
+      grid-column: span 7
+    }
+
+    .card img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: -2;
+      transition: transform .9s cubic-bezier(.2, .7, .2, 1)
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(0deg, #050506ee 0, #0500 60%)
+    }
+
+    .card:hover img {
+      transform: scale(1.07)
+    }
+
+    .card small {
+      color: var(--gold);
+      letter-spacing: .2em;
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase
+    }
+
+    .card h3 {
+      font-size: 3rem;
+      margin: .3rem 0 .4rem
+    }
+
+    .card p {
+      color: #cfccc4;
+      font-size: .95rem;
+      max-width: 34ch
+    }
+
+    .card .go {
+      position: absolute;
+      top: 22px;
+      right: 22px;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1px solid #fff4;
+      display: grid;
+      place-items: center;
+      transition: .3s;
+      backdrop-filter: blur(6px)
+    }
+
+    .card:hover .go {
+      background: var(--gold);
+      color: #000;
+      transform: rotate(45deg)
+    }
+
+    /* pièces */
+    .parts {
+      background: var(--bg2);
+      border-block: 1px solid var(--line)
+    }
+
+    .pgrid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: clamp(30px, 6vw, 90px);
+      align-items: center
+    }
+
+    .pgrid h2 {
+      font-size: clamp(3rem, 7vw, 6rem);
+      margin-bottom: 1.4rem
+    }
+
+    .pgrid p {
+      color: var(--mut);
+      margin-bottom: 2rem;
+      max-width: 46ch
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .6rem;
+      margin-bottom: 2.2rem
+    }
+
+    .tags span {
+      border: 1px solid var(--line);
+      padding: .5em 1.1em;
+      border-radius: 99px;
+      font-size: .88rem;
+      color: #d8d5cd
+    }
+
+    .pimg {
+      position: relative;
+      aspect-ratio: 4/5;
+      border-radius: var(--r);
+      overflow: hidden;
+      background: linear-gradient(160deg, #25262c, #0a0a0c);
+      border: 1px solid var(--line)
+    }
+
+    .pimg img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    /* étapes */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+      border-top: 1px solid var(--line)
+    }
+
+    .step {
+      padding: 34px 30px 10px 0;
+      border-right: 1px solid var(--line);
+      padding-left: 30px
+    }
+
+    .step:first-child {
+      padding-left: 0
+    }
+
+    .step:last-child {
+      border: 0
+    }
+
+    .step b {
+      font-family: 'Bebas Neue';
+      font-size: 5rem;
+      color: var(--gold);
+      line-height: 1;
+      font-weight: 400
+    }
+
+    .step h3 {
+      font-size: 1.25rem;
+      margin: .6rem 0 .5rem
+    }
+
+    .step p {
+      color: var(--mut);
+      font-size: .96rem
+    }
+
+    /* cta */
+    .cta {
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(60% 80% at 50% 100%, #d4b06a33, #0000 70%)
+    }
+
+    .cta h2 {
+      font-size: clamp(3.4rem, 10vw, 9rem);
+      margin-bottom: 2rem
+    }
+
+    .cta h2 em {
+      font-style: normal;
+      color: var(--gold)
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 34px 0;
+      color: var(--mut);
+      font-size: .88rem
+    }
+
+    footer .wrap {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center
+    }
+
+    .rv {
+      opacity: 0;
+      transform: translateY(36px);
+      transition: 1s cubic-bezier(.2, .7, .2, 1)
+    }
+
+    .rv.in {
+      opacity: 1;
+      transform: none
+    }
+
+    @media(max-width:860px) {
+      nav a:not(.btn) {
+        display: none
+      }
+
+      .card:nth-child(n) {
+        grid-column: span 12;
+        min-height: 360px
+      }
+
+      .pgrid,
+      .steps {
+        grid-template-columns: 1fr
+      }
+
+      .step {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 26px 0
+      }
+
+      .scroll {
+        display: none
+      }
+
+      .car-fallback {
+        bottom: 30%;
+        right: -20%
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      .marq div {
+        animation: none
+      }
+
+      .rv {
+        opacity: 1;
+        transform: none
+      }
+    }
+  </style>
+</head>
+
+<body id="top">
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html" aria-label="SB Transak Guyane, accueil">SB <b>TRANSAK</b> GUYANE</a>
+      <nav><a href="#vehicules">Véhicules</a><a href="#pieces">Pièces</a><a href="#projet">Votre projet</a><a
+          class="btn" href="contact.html">Contact ↗</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:70px">
+      <div class="hero-img">
+        <img src="https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=1920&q=80"
+          srcset="https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=900&q=75 900w, https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=1400&q=80 1400w, https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=1920&q=80 1920w"
+          sizes="100vw" alt="Berline noire de profil, éclairée dans l'obscurité" fetchpriority="high">
+      </div>
+      <div class="wrap rv">
+        <p class="kicker">France → Guyane · Neuf &amp; occasion</p>
+        <h1 class="display">Roulez<br><em>au-dessus</em><br>du lot.</h1>
+        <p class="lead">Vente et commande de véhicules neufs et d'occasion, toutes pièces automobiles sur commande :
+          dites-nous la voiture de vos rêves, nous la faisons venir de France jusqu'en Guyane.</p>
+        <div class="acts"><a class="btn" href="contact.html">Présenter mon projet ↗</a><a class="btn ghost"
+            href="#vehicules">Voir les marques ↓</a></div>
+      </div>
+      <span class="scroll">Défiler</span>
+    </section>
+
+    <div class="marq" aria-hidden="true">
+      <div>
+        <span>VENTE</span><span>ACHAT</span><span>COMMANDE</span><span>TRANSPORT</span><span>PIÈCES
+          AUTOMOBILES</span><span>FRANCE → GUYANE</span>
+        <span>VENTE</span><span>ACHAT</span><span>COMMANDE</span><span>TRANSPORT</span><span>PIÈCES
+          AUTOMOBILES</span><span>FRANCE → GUYANE</span>
+      </div>
+    </div>
+
+    <section id="vehicules">
+      <div class="wrap">
+        <div class="sh rv">
+          <h2 class="display">Les marques<br>qui font rêver</h2>
+          <p>Neuf ou occasion, ces marques et toutes les autres sur demande. Dites-nous le modèle, nous le cherchons en
+            France et l'acheminons jusqu'en Guyane.</p>
+        </div>
+        <div class="grid">
+          <a class="card rv" href="contact.html"><img src="https://images.unsplash.com/photo-1758788047072-db1936ca3722?auto=format&fit=crop&w=1100&q=75" alt="Mercedes-AMG GT noire garée sur un parking en béton" loading="lazy"><span class="go">↗</span>
+            <div><small>Stuttgart</small>
+              <h3 class="display">Mercedes-Benz</h3>
+              <p>Élégance, confort et technologie, de la compacte au SUV.</p>
+            </div>
+          </a>
+          <a class="card rv" href="contact.html"><img src="https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=1100&q=75" alt="Audi RS 6 Avant noire vue de face" loading="lazy"><span class="go">↗</span>
+            <div><small>Ingolstadt</small>
+              <h3 class="display">Audi</h3>
+              <p>Le design net et la transmission quattro.</p>
+            </div>
+          </a>
+          <a class="card rv" href="contact.html"><img src="https://images.unsplash.com/photo-1682242288217-2c188bd79f0a?auto=format&fit=crop&w=1100&q=75" alt="BMW coupé noire roulant sur une route" loading="lazy"><span class="go">↗</span>
+            <div><small>Munich</small>
+              <h3 class="display">BMW</h3>
+              <p>Le plaisir de conduire, version sportive ou familiale.</p>
+            </div>
+          </a>
+          <a class="card rv" href="contact.html"><img src="https://images.unsplash.com/photo-1666335009171-3ddc17937d6d?auto=format&fit=crop&w=1100&q=75" alt="Renault noire garée devant un bâtiment orange"
+              loading="lazy"><span class="go">↗</span>
+            <div><small>Boulogne-Billancourt</small>
+              <h3 class="display">Renault</h3>
+              <p>Les finitions hautes de la gamme, au meilleur du savoir-faire français.</p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="parts" id="pieces">
+      <div class="wrap pgrid">
+        <div class="rv">
+          <p class="kicker">Pièces détachées</p>
+          <h2 class="display">La bonne pièce.<br>Pas une de plus.</h2>
+          <p>Une panne, un entretien, une envie de personnalisation : indiquez le modèle et la référence, nous cherchons
+            la pièce adaptée à votre véhicule.</p>
+          <div class="tags">
+            <span>Freinage</span><span>Filtration</span><span>Éclairage</span><span>Carrosserie</span><span>Jantes</span><span>Et
+              plus encore</span></div>
+          <a class="btn" href="contact.html">Demander une pièce ↗</a>
+        </div>
+        <div class="pimg rv"><img src="https://images.unsplash.com/photo-1760317890314-e964ffd7e6a6?auto=format&fit=crop&w=900&h=1125&q=75" alt="Disque et étrier de frein d'une voiture en gros plan" loading="lazy"></div>
+      </div>
+    </section>
+
+    <section id="projet">
+      <div class="wrap">
+        <div class="sh rv">
+          <h2 class="display">Trois étapes,<br>zéro stress</h2>
+          <p>Prix, disponibilité et modalités d'acompte sont toujours confirmés avec l'équipe avant tout engagement.</p>
+        </div>
+        <div class="steps">
+          <div class="step rv"><b>01</b>
+            <h3>Vous nous parlez</h3>
+            <p>Marque, modèle, budget, ou la pièce qu'il vous faut. Quelques lignes suffisent.</p>
+          </div>
+          <div class="step rv"><b>02</b>
+            <h3>On étudie</h3>
+            <p>Nous cherchons les options qui correspondent vraiment à votre besoin.</p>
+          </div>
+          <div class="step rv"><b>03</b>
+            <h3>Vous décidez, on achemine</h3>
+            <p>Tout est confirmé avant engagement, puis nous organisons le transport de France jusqu'en Guyane.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap rv">
+        <h2 class="display">Votre prochaine<br>voiture <em>commence ici.</em></h2>
+        <a class="btn" href="contact.html">Échanger sur mon projet ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap"><span class="logo" style="font-size:1.4rem">SB <b>TRANSAK</b> GUYANE</span><span>© <span
+          id="y">2026</span> SB Transak Guyane</span><span>Photos : <a href="https://unsplash.com" rel="noopener">Unsplash</a></span><a href="#top">Retour en haut ↑</a></div>
+  </footer>
+
+  <script>
+    document.getElementById('y').textContent = new Date().getFullYear();
+    const io = new IntersectionObserver(e => e.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target) } }), { threshold: .12 });
+    document.querySelectorAll('.rv').forEach(el => io.observe(el));
+  </script>
+</body>
+
+</html>

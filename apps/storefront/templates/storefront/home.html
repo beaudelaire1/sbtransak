@@ -1,0 +1,158 @@
+{% extends "layouts/public.html" %}
+{% block title %}{{ business.trade_name }} — Véhicules et pièces, de la France à la Guyane{% endblock %}
+{% block head %}<link rel="preconnect" href="https://images.unsplash.com" crossorigin>{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="absolute inset-0 -z-10">
+    <img class="h-full w-full object-cover object-[72%_60%] opacity-90"
+         src="https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=1920&q=80"
+         srcset="https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=900&q=75 900w, https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=1400&q=80 1400w, https://images.unsplash.com/photo-1485291571150-772bcfc10da5?auto=format&fit=crop&w=1920&q=80 1920w"
+         sizes="100vw" alt="Berline noire de profil, éclairée dans l'obscurité" fetchpriority="high">
+  </div>
+  <div class="wrap reveal">
+    <p class="kicker">France → Guyane · Neuf &amp; occasion</p>
+    <h1 class="display hero-title">Roulez<br><em>au-dessus</em><br>du lot.</h1>
+    <p class="mt-7 mb-9 max-w-[520px] text-lg text-[#cfccc4]">Vente et commande de véhicules neufs et d'occasion, toutes pièces automobiles sur commande : dites-nous la voiture de vos rêves, nous la faisons venir de France jusqu'en Guyane.</p>
+    <div class="flex flex-wrap gap-4">
+      <a class="btn" href="{% url 'storefront:contact' %}?sujet=vehicule">Présenter mon projet <span aria-hidden="true">↗</span></a>
+      <a class="btn btn-ghost" href="#vehicules">Voir les marques <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    {% for _ in "12" %}<span>VENTE</span><span>ACHAT</span><span>COMMANDE</span><span>TRANSPORT</span><span>PIÈCES AUTOMOBILES</span><span>FRANCE → GUYANE</span>{% endfor %}
+  </div>
+</div>
+
+<section class="border-b border-line bg-ink-2 py-10">
+  <div class="wrap grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+    <form class="flex flex-wrap gap-3" method="get" action="{% url 'storefront:search' %}" role="search">
+      <label class="sr-only" for="home-q">Rechercher un véhicule, une pièce ou une référence</label>
+      <input id="home-q" class="min-w-0 flex-1 rounded-xl border border-line bg-ink-3 px-5 py-4 text-lg" type="search" name="q" placeholder="Un modèle, une pièce, une référence OEM…" maxlength="100">
+      <button class="btn" type="submit">Rechercher</button>
+    </form>
+    <div class="flex flex-wrap gap-3">
+      <a class="btn btn-ghost" href="{% url 'storefront:vehicles' %}">Tous les véhicules</a>
+      <a class="btn btn-ghost" href="{% url 'storefront:parts' %}">Pièces par véhicule</a>
+      {% if has_promotions %}<a class="btn btn-ghost" href="{% url 'storefront:promotions' %}">Promotions</a>{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if hero_banners or banners %}<section class="wrap pt-12">{% include "storefront/components/banners.html" with banners=hero_banners %}{% include "storefront/components/banners.html" %}</section>{% endif %}
+
+{% if featured %}
+<section class="section" id="en-vitrine">
+  <div class="wrap">
+    <div class="reveal mb-10 flex flex-wrap items-end justify-between gap-6">
+      <h2 class="display section-title">En ce moment<br>chez nous</h2>
+      <a class="btn btn-ghost" href="{% url 'storefront:vehicles' %}">Voir tout le catalogue <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="tile-grid">{% for tile in featured %}{% include "storefront/components/vehicle_tile.html" %}{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section" id="vehicules">
+  <div class="wrap">
+    <div class="reveal mb-12 flex flex-wrap items-end justify-between gap-8">
+      <h2 class="display section-title">Les marques<br>qui font rêver</h2>
+      <p class="max-w-sm text-muted">Neuf ou occasion, ces marques et toutes les autres sur demande. Dites-nous le modèle, nous le cherchons en France et l'acheminons jusqu'en Guyane.</p>
+    </div>
+    <div class="grid gap-[18px] md:grid-cols-12">
+      <a class="brand-card reveal md:col-span-7 md:min-h-[520px]" href="{% url 'storefront:contact' %}?sujet=vehicule">
+        <img src="https://images.unsplash.com/photo-1758788047072-db1936ca3722?auto=format&fit=crop&w=1100&q=75" alt="Mercedes-AMG GT noire garée sur un parking en béton" loading="lazy">
+        <span class="go" aria-hidden="true">↗</span>
+        <div><small class="text-xs font-bold tracking-[0.2em] text-gold uppercase">Stuttgart</small>
+          <h3 class="display my-2 text-4xl">Mercedes-Benz</h3>
+          <p class="max-w-[34ch] text-[0.95rem] text-[#cfccc4]">Élégance, confort et technologie, de la compacte au SUV.</p></div>
+      </a>
+      <a class="brand-card reveal md:col-span-5 md:min-h-[520px]" href="{% url 'storefront:contact' %}?sujet=vehicule">
+        <img src="https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=1100&q=75" alt="Audi RS 6 Avant noire vue de face" loading="lazy">
+        <span class="go" aria-hidden="true">↗</span>
+        <div><small class="text-xs font-bold tracking-[0.2em] text-gold uppercase">Ingolstadt</small>
+          <h3 class="display my-2 text-4xl">Audi</h3>
+          <p class="max-w-[34ch] text-[0.95rem] text-[#cfccc4]">Le design net et la transmission quattro.</p></div>
+      </a>
+      <a class="brand-card reveal md:col-span-5" href="{% url 'storefront:contact' %}?sujet=vehicule">
+        <img src="https://images.unsplash.com/photo-1682242288217-2c188bd79f0a?auto=format&fit=crop&w=1100&q=75" alt="BMW coupé noire roulant sur une route" loading="lazy">
+        <span class="go" aria-hidden="true">↗</span>
+        <div><small class="text-xs font-bold tracking-[0.2em] text-gold uppercase">Munich</small>
+          <h3 class="display my-2 text-4xl">BMW</h3>
+          <p class="max-w-[34ch] text-[0.95rem] text-[#cfccc4]">Le plaisir de conduire, version sportive ou familiale.</p></div>
+      </a>
+      <a class="brand-card reveal md:col-span-7" href="{% url 'storefront:contact' %}?sujet=vehicule">
+        <img src="https://images.unsplash.com/photo-1666335009171-3ddc17937d6d?auto=format&fit=crop&w=1100&q=75" alt="Renault noire garée devant un bâtiment orange" loading="lazy">
+        <span class="go" aria-hidden="true">↗</span>
+        <div><small class="text-xs font-bold tracking-[0.2em] text-gold uppercase">Boulogne-Billancourt</small>
+          <h3 class="display my-2 text-4xl">Renault</h3>
+          <p class="max-w-[34ch] text-[0.95rem] text-[#cfccc4]">Les finitions hautes de la gamme, au meilleur du savoir-faire français.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section border-y border-line bg-ink-2" id="pieces">
+  <div class="wrap grid items-center gap-[clamp(30px,6vw,90px)] md:grid-cols-[1.1fr_1fr]">
+    <div class="reveal">
+      <p class="kicker">Pièces détachées</p>
+      <h2 class="display section-title mb-6">La bonne pièce.<br>Pas une de plus.</h2>
+      <p class="mb-8 max-w-[46ch] text-muted">Une panne, un entretien, une envie de personnalisation : indiquez le modèle et la référence, nous cherchons la pièce adaptée à votre véhicule et la faisons venir.</p>
+      <ul class="mb-9 flex flex-wrap gap-2" aria-label="Exemples de catégories">
+        <li class="tag">Freinage</li><li class="tag">Filtration</li><li class="tag">Éclairage</li><li class="tag">Carrosserie</li><li class="tag">Jantes</li><li class="tag">Et plus encore</li>
+      </ul>
+      <div class="flex flex-wrap gap-3"><a class="btn" href="{% url 'storefront:parts' %}">Trouver ma pièce <span aria-hidden="true">↗</span></a><a class="btn btn-ghost" href="{% url 'storefront:contact' %}?sujet=piece">Demander une pièce</a></div>
+    </div>
+    <div class="reveal relative aspect-[4/5] overflow-hidden rounded-[var(--radius-card)] border border-line bg-ink-3">
+      <img class="h-full w-full object-cover" src="https://images.unsplash.com/photo-1760317890314-e964ffd7e6a6?auto=format&fit=crop&w=900&h=1125&q=75" alt="Disque et étrier de frein d'une voiture en gros plan" loading="lazy">
+    </div>
+  </div>
+</section>
+
+{% if popular_parts %}
+<section class="section">
+  <div class="wrap">
+    <div class="reveal mb-10 flex flex-wrap items-end justify-between gap-6">
+      <h2 class="display section-title">Pièces<br>populaires</h2>
+      <a class="btn btn-ghost" href="{% url 'storefront:parts' %}">Toutes les pièces <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="tile-grid lg:grid-cols-4">{% for tile in popular_parts %}{% include "storefront/components/part_tile.html" %}{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section" id="projet">
+  <div class="wrap">
+    <div class="reveal mb-12 flex flex-wrap items-end justify-between gap-8">
+      <h2 class="display section-title">Trois étapes,<br>zéro stress</h2>
+      <p class="max-w-sm text-muted">Prix, disponibilité et modalités d'acompte sont toujours confirmés avec l'équipe avant tout engagement.</p>
+    </div>
+    <ol class="grid border-t border-line md:grid-cols-3">
+      <li class="reveal border-b border-line py-7 md:border-r md:border-b-0 md:pr-8">
+        <span class="display text-6xl text-gold">01</span>
+        <h3 class="mt-3 mb-2 text-xl font-bold">Vous nous parlez</h3>
+        <p class="text-muted">Marque, modèle, budget, ou la pièce qu'il vous faut. Quelques lignes suffisent.</p>
+      </li>
+      <li class="reveal border-b border-line py-7 md:border-r md:border-b-0 md:px-8">
+        <span class="display text-6xl text-gold">02</span>
+        <h3 class="mt-3 mb-2 text-xl font-bold">On étudie</h3>
+        <p class="text-muted">Nous cherchons les options qui correspondent vraiment à votre besoin.</p>
+      </li>
+      <li class="reveal py-7 md:pl-8">
+        <span class="display text-6xl text-gold">03</span>
+        <h3 class="mt-3 mb-2 text-xl font-bold">Vous décidez, on achemine</h3>
+        <p class="text-muted">Tout est confirmé avant engagement, puis nous organisons le transport de France jusqu'en Guyane.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section cta-glow relative overflow-hidden text-center">
+  <div class="wrap reveal">
+    <h2 class="display mb-8 text-[clamp(3rem,9vw,7.5rem)]">Votre prochaine<br>voiture <span class="text-gold">commence ici.</span></h2>
+    <a class="btn" href="{% url 'storefront:contact' %}">Échanger sur mon projet <span aria-hidden="true">↗</span></a>
+  </div>
+</section>
+{% endblock %}

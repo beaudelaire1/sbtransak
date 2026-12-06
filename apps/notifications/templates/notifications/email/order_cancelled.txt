@@ -1,0 +1,11 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+La commande {{ number }} a été {{ status_label }}.{% if reason %}
+Motif : {{ reason }}{% endif %}
+
+Si un règlement a été encaissé, son remboursement vous est confirmé séparément.
+{% if business.phones %}Une question ? {{ business.phones.0 }}{% endif %}
+
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

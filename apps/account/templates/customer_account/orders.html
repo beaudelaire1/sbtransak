@@ -1,0 +1,7 @@
+{% extends "layouts/account.html" %}
+{% block title %}Mes commandes — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display mb-8 text-[clamp(2.4rem,5vw,4rem)]">Mes commandes</h1>
+{% include "customer_account/_orders_table.html" %}
+{% endblock %}

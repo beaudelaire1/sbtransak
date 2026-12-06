@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  {% include "layouts/_head.html" %}
+  <title>{% block title %}{{ business.trade_name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ business.trade_name }} : vente et commande de véhicules neufs et d'occasion, pièces automobiles sur commande, transport de la France vers la Guyane.{% endblock %}">
+  <meta property="og:site_name" content="{{ business.trade_name }}">
+  <meta property="og:title" content="{% block og_title %}{{ business.trade_name }}{% endblock %}">
+  <meta property="og:locale" content="fr_FR">
+  <link rel="canonical" href="{{ request.build_absolute_uri }}">
+  {% block head %}{% endblock %}
+</head>
+<body id="top" class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  {% include "components/header.html" %}
+  {% include "components/messages.html" %}
+  <main id="contenu">
+    {% block before_content %}{% endblock %}{% block content %}{% endblock %}{% block after_content %}{% endblock %}
+  </main>
+  {% include "components/footer.html" %}
+</body>
+</html>

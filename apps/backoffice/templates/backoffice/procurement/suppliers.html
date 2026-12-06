@@ -1,0 +1,33 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Fournisseurs{% endblock %}
+{% block content %}
+<p class="kicker">Achats</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Fournisseurs</h1>
+{% include "backoffice/components/tabs.html" %}
+<div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+  <section>
+    <form class="flex flex-wrap items-end gap-3" method="get" role="search">
+      <div class="field"><label for="q">Rechercher</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Nom, e-mail"></div>
+      <button class="btn btn-sm" type="submit">Filtrer</button>
+    </form>
+    <div class="mt-5 overflow-x-auto"><table class="data-table">
+      <thead><tr><th scope="col">Fournisseur</th><th scope="col">Type</th><th scope="col">Contact</th><th scope="col">Devise</th><th scope="col">Paiement</th><th scope="col">État</th></tr></thead>
+      <tbody>{% for s in suppliers %}<tr>
+        <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:supplier' s.id %}">{{ s.name }}</a>{% if s.siret %}<br><span class="font-mono text-xs text-muted">{{ s.siret }}</span>{% endif %}</td>
+        <td class="text-sm">{{ s.type_label }}</td>
+        <td class="text-sm">{{ s.email|default:"" }}{% if s.phone %}<br>{{ s.phone }}{% endif %}</td>
+        <td class="text-sm">{{ s.currency }}</td>
+        <td class="text-sm">{{ s.payment_terms_days }} j</td>
+        <td><span class="badge{% if s.is_active %} badge-ok{% endif %}">{% if s.is_active %}Actif{% else %}Inactif{% endif %}</span></td>
+      </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun fournisseur.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% if perms.procurement.manage_suppliers %}
+  <form class="card grid content-start gap-3" method="post">{% csrf_token %}
+    <h2 class="text-lg font-bold">Nouveau fournisseur</h2>
+    {% include "backoffice/components/fields.html" %}
+    <div><button class="btn btn-sm" type="submit">Créer</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

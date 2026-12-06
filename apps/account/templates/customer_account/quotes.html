@@ -1,0 +1,16 @@
+{% extends "layouts/account.html" %}
+{% block title %}Mes devis — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display mb-8 text-[clamp(2.4rem,5vw,4rem)]">Mes devis</h1>
+{% if items %}
+<div class="overflow-x-auto rounded-[var(--radius-card)] border border-line">
+<table class="data-table w-full">
+  <thead><tr><th scope="col">Devis</th><th scope="col">Valable jusqu'au</th><th scope="col">Statut</th><th scope="col" class="text-right">Total TTC</th></tr></thead>
+  <tbody>{% for q in items %}
+  <tr><td><a class="font-semibold hover:text-gold" href="{% url 'account:quote' q.number %}">{{ q.number }}</a>{% if q.current.version_no > 1 %} <span class="text-xs text-muted">v{{ q.current.version_no }}</span>{% endif %}</td><td>{{ q.current.valid_until|date:"d/m/Y" }}</td><td><span class="badge{% if q.status == 'SENT' %} badge-gold{% elif q.status == 'ACCEPTED' or q.status == 'CONVERTED' %} badge-ok{% endif %}">{{ q.status_label }}</span></td><td class="text-right">{{ q.current.total|euros }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% else %}<p class="card text-center text-muted">Aucun devis pour l'instant. <a class="underline hover:text-gold" href="{% url 'storefront:contact' %}">Demandez-en un</a>.</p>{% endif %}
+{% endblock %}

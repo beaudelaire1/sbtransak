@@ -1,0 +1,82 @@
+# Déploiement Coolify v4 sur Netcup (ADR-012). Build pack « Docker Compose ».
+# Coolify : Build strategy = Compose, Docker Compose Location = /docker-compose.coolify.yml.
+# Domaine : attribué au service « web » sur le port 8000 (Domains > https://<domaine>:8000).
+# PostgreSQL est une ressource Coolify séparée (sauvegardes planifiées vers S3, voir DEPLOYMENT.md) :
+# sa chaîne de connexion interne est fournie par DATABASE_URL.
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.prod
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?}
+    DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?}
+    DJANGO_ADMIN_URL: ${DJANGO_ADMIN_URL:?}
+    SITE_URL: ${SITE_URL:?}
+    DATABASE_URL: ${DATABASE_URL:?}
+    EMAIL_HOST: ${EMAIL_HOST:?}
+    EMAIL_PORT: ${EMAIL_PORT:-587}
+    EMAIL_HOST_USER: ${EMAIL_HOST_USER:?}
+    EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:?}
+    EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?}
+    CSP_IMAGE_HOSTS: ${CSP_IMAGE_HOSTS:-https://images.unsplash.com}
+    FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:?}
+    # Paiement en ligne (D-04) : vides = paiement en ligne masqué et refusé côté serveur.
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    # Proxys de confiance devant Gunicorn (Traefik = 1 ; +1 par CDN ou relais ajouté devant).
+    TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+    DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+    # Fichiers : « s3 » recommandé (Netcup Object Storage ou autre S3 de l'UE). « local » = volume `media`.
+    FILE_STORAGE: ${FILE_STORAGE:-local}
+    DJANGO_MEDIA_ROOT: /app/media
+    S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+    S3_REGION: ${S3_REGION:-}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    S3_PUBLIC_BUCKET: ${S3_PUBLIC_BUCKET:-}
+    S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-}
+    S3_PUBLIC_DOMAIN: ${S3_PUBLIC_DOMAIN:-}
+  volumes:
+    - media:/app/media
+
+services:
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py createcachetable"]
+    restart: "no"
+    exclude_from_hc: true
+
+  web:
+    <<: *app
+    # Réglages et masquage des jetons dans le journal d'accès : config/gunicorn.conf.py.
+    # Ne jamais ajouter de « ports: » : le service n'est joignable que par Traefik.
+    command: ["gunicorn", "-c", "config/gunicorn.conf.py", "config.wsgi:application"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "db_worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    <<: *app
+    command: ["python", "manage.py", "run_scheduler"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  media:

@@ -1,0 +1,17 @@
+# Dépendances d'exécution, versions figées (ADR-010 : Django 6.1, Python 3.14).
+Django==6.1.4
+psycopg[binary]==3.3.9
+django-environ==0.14.0
+django-htmx==1.29.0
+django-allauth[mfa]==65.23.1
+django-tasks-db==0.13.0
+pillow==13.0.0
+whitenoise==6.12.0
+cryptography==51.0.1
+gunicorn==27.0.1
+requests==2.34.2  # appels HTTP à Stripe (core.integrations.StripeGateway)
+django-storages[s3]==1.14.6
+boto3==1.44.19
+weasyprint==70.0  # 70.0 : corrige CVE-2026-49452, CVE-2026-55073, CVE-2026-106443
+openpyxl==3.1.5  # import et export Excel (.xlsx)
+defusedxml==0.7.1  # utilisé automatiquement par openpyxl : lecture XML sûre

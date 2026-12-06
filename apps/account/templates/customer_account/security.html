@@ -1,0 +1,23 @@
+{% extends "layouts/account.html" %}
+{% block title %}Sécurité — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display text-[clamp(2.4rem,5vw,4rem)]">Sécurité du compte</h1>
+<ul class="mt-10 grid gap-4">
+  <li class="card flex flex-wrap items-center justify-between gap-4">
+    <div><p class="font-semibold">Mot de passe</p><p class="text-sm text-muted">12 caractères au moins.</p></div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'account_change_password' %}">Modifier</a>
+  </li>
+  <li class="card flex flex-wrap items-center justify-between gap-4">
+    <div><p class="font-semibold">Adresses e-mail</p><p class="text-sm text-muted">{{ user.email }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'account_email' %}">Gérer</a>
+  </li>
+  <li class="card flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <p class="font-semibold">Double authentification</p>
+      <p class="text-sm text-muted">{% if has_mfa %}<span class="badge badge-ok">Active</span>{% else %}Application d'authentification et codes de secours.{% endif %}</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'mfa_index' %}">{% if has_mfa %}Gérer{% else %}Activer{% endif %}</a>
+  </li>
+</ul>
+{% endblock %}

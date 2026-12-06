@@ -1,0 +1,10 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Nous avons enregistré votre règlement de {{ amount }} ({{ method_label|lower }}) le {{ received_at }} pour la commande {{ order_number }}.
+{% if balance %}Reste à régler : {{ balance }}.{% else %}Votre commande est entièrement réglée.{% endif %}
+
+Ce message n'est pas une facture. La facture vous est adressée à son émission.
+
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

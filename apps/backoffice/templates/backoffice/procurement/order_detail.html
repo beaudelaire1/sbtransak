@@ -1,0 +1,76 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Commande {{ order.number|default:"brouillon" }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:purchase_orders' %}">Commandes fournisseurs</a></p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">{{ order.number|default:"Brouillon de commande" }}</h1>
+  <span class="badge{% if order.status == 'RECEIVED' or order.status == 'CLOSED' %} badge-ok{% elif order.status == 'SENT' or order.status == 'PARTIALLY_RECEIVED' %} badge-gold{% endif %}">{{ order.status_label }}</span>
+</div>
+<p class="mt-2 text-sm text-muted">Fournisseur : <a class="font-semibold hover:text-gold" href="{% url 'backoffice:supplier' order.supplier_id %}">{{ order.supplier_name }}</a> · devise {{ order.currency }}{% if order.ordered_at %} · envoyée le {{ order.ordered_at|date:"d/m/Y" }}{% endif %}{% if order.expected_at %} · livraison souhaitée le {{ order.expected_at|date:"d/m/Y" }}{% endif %}</p>
+{% if order.close_reason %}<p class="mt-2 text-sm">Motif de clôture ou d'annulation : {{ order.close_reason }}</p>{% endif %}
+
+<div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+  <section class="card">
+    <h2 class="mb-3 text-lg font-bold">Lignes</h2>
+    <div class="overflow-x-auto"><table class="data-table">
+      <thead><tr><th scope="col">Article</th><th scope="col">Réf. fournisseur</th><th scope="col" class="text-right">Commandé</th><th scope="col" class="text-right">Reçu</th>{% if see_costs %}<th scope="col" class="text-right">Prix unitaire</th><th scope="col" class="text-right">Total</th>{% endif %}{% if order.status == "DRAFT" and perms.procurement.manage_orders %}<th scope="col"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
+      <tbody>{% for line, p in rows %}<tr>
+        <td>{{ p.title|default:"?" }}<br><span class="font-mono text-xs text-muted">{{ p.sku }}</span></td>
+        <td class="text-sm">{{ line.supplier_reference|default:"—" }}</td>
+        <td class="text-right">{{ line.quantity_ordered }}</td>
+        <td class="text-right">{% if line.quantity_received >= line.quantity_ordered %}<span class="text-ok">{{ line.quantity_received }}</span>{% else %}{{ line.quantity_received }}{% endif %}</td>
+        {% if see_costs %}<td class="text-right whitespace-nowrap">{{ line.unit_price|amount:2 }} {{ order.currency }}</td>
+        <td class="text-right whitespace-nowrap">{{ line.total|amount:2 }} {{ order.currency }}</td>{% endif %}
+        {% if order.status == "DRAFT" and perms.procurement.manage_orders %}<td><form method="post" action="{% url 'backoffice:purchase_order_action' order.id 'retirer-ligne' %}">{% csrf_token %}<input type="hidden" name="line_id" value="{{ line.id }}"><button class="btn btn-ghost btn-sm text-danger" type="submit">Retirer</button></form></td>{% endif %}
+      </tr>{% empty %}<tr><td colspan="7" class="py-8 text-center text-muted">Aucune ligne.</td></tr>{% endfor %}</tbody>
+      {% if rows and see_costs %}<tfoot><tr><th scope="row" colspan="5" class="text-right">Total commande</th><td class="text-right font-semibold whitespace-nowrap">{{ order.total|amount:2 }} {{ order.currency }}</td></tr></tfoot>{% endif %}
+    </table></div>
+    {% if order.status == "DRAFT" and perms.procurement.manage_orders %}
+    <form class="mt-5 grid gap-3 md:grid-cols-4" method="post" action="{% url 'backoffice:purchase_order_action' order.id 'ligne' %}">{% csrf_token %}
+      {% include "backoffice/components/fields.html" with form=line_form %}
+      <div class="self-end"><button class="btn btn-ghost btn-sm" type="submit">Ajouter ou modifier la ligne</button></div>
+    </form>
+    <p class="mt-2 text-xs text-muted">Une référence déjà présente remplace la ligne existante. Le prix proposé par défaut est celui de l'offre fournisseur.</p>
+    {% endif %}
+  </section>
+
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Actions</h2>
+      {% if order.has_pdf %}<a class="btn btn-ghost btn-sm" href="{% url 'backoffice:purchase_order_pdf' order.id %}">Télécharger le bon de commande (PDF)</a>{% endif %}
+      {% if order.status == "DRAFT" and perms.procurement.send_po %}
+      <form method="post" action="{% url 'backoffice:purchase_order_action' order.id 'envoyer' %}">{% csrf_token %}<button class="btn btn-sm" type="submit"{% if not rows %} disabled{% endif %}>Envoyer : numéroter et générer le PDF</button></form>
+      {% endif %}
+      {% if order.status == "SENT" or order.status == "PARTIALLY_RECEIVED" %}{% if perms.procurement.post_receipt %}
+      <form class="grid gap-2" method="post" action="{% url 'backoffice:purchase_order_action' order.id 'receptionner' %}">{% csrf_token %}
+        {% if order.currency != "EUR" %}<div class="field"><label for="rate">Taux de change (1 {{ order.currency }} = x €)</label><input class="form-control" id="rate" name="exchange_rate" inputmode="decimal" required></div>{% endif %}
+        <button class="btn btn-sm" type="submit">Réceptionner</button>
+      </form>{% endif %}{% endif %}
+      {% if order.status == "DRAFT" or order.status == "SENT" %}{% if perms.procurement.send_po %}
+      <form class="grid gap-2" method="post" action="{% url 'backoffice:purchase_order_action' order.id 'annuler' %}">{% csrf_token %}
+        <div class="field"><label for="cancel-reason">Motif d'annulation</label><input class="form-control" id="cancel-reason" name="reason"></div>
+        <button class="btn btn-ghost btn-sm text-danger" type="submit">Annuler la commande</button>
+      </form>{% endif %}{% endif %}
+      {% if order.status == "SENT" or order.status == "PARTIALLY_RECEIVED" %}{% if perms.procurement.close_po %}
+      <form class="grid gap-2" method="post" action="{% url 'backoffice:purchase_order_action' order.id 'clore' %}">{% csrf_token %}
+        <div class="field"><label for="close-reason">Motif de clôture (reliquat abandonné)</label><input class="form-control" id="close-reason" name="reason"></div>
+        <button class="btn btn-ghost btn-sm" type="submit">Clore la commande</button>
+      </form>{% endif %}{% endif %}
+    </section>
+    {% if order.status == "DRAFT" and perms.procurement.manage_orders %}
+    <form class="card grid gap-3" method="post" action="{% url 'backoffice:purchase_order_action' order.id 'modifier' %}">{% csrf_token %}
+      <h2 class="text-lg font-bold">En-tête</h2>
+      <input type="hidden" name="version" value="{{ order.version }}">
+      {% include "backoffice/components/fields.html" with form=header_form %}
+      <div><button class="btn btn-ghost btn-sm" type="submit">Enregistrer</button></div>
+    </form>
+    {% elif order.notes %}<section class="card"><h2 class="mb-2 text-lg font-bold">Remarques</h2><p class="text-sm whitespace-pre-line">{{ order.notes }}</p></section>{% endif %}
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Réceptions</h2>
+      <ul class="grid gap-2 text-sm">{% for r in receipts %}<li><a class="font-semibold hover:text-gold" href="{% url 'backoffice:receipt' r.id %}">{{ r.number|default:"Brouillon" }}</a> · {{ r.received_at|date:"d/m/Y" }} · <span class="badge{% if r.status == 'POSTED' %} badge-ok{% endif %}">{{ r.status_label }}</span></li>{% empty %}<li class="text-muted">Aucune réception.</li>{% endfor %}</ul>
+    </section>
+    <section class="card"><h2 class="mb-3 text-lg font-bold">Historique</h2>{% include "backoffice/components/history.html" %}</section>
+  </div>
+</div>
+{% endblock %}

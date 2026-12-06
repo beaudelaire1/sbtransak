@@ -1,0 +1,32 @@
+{% extends "layouts/account.html" %}
+{% block title %}Devis {{ quote.number }} — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker"><a class="hover:text-gold" href="{% url 'account:quotes' %}">Mes devis</a></p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2.2rem,4.5vw,3.6rem)]">Devis {{ quote.number }}</h1>
+  <span class="badge badge-gold">{{ quote.status_label }}</span>
+</div>
+{% for v in quote.versions %}
+<section class="mt-8{% if not forloop.first %} opacity-70{% endif %}" aria-labelledby="v{{ v.version_no }}">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <h2 id="v{{ v.version_no }}" class="text-lg font-bold">Version {{ v.version_no }}{% if forloop.first %} (en vigueur){% else %} (remplacée){% endif %}</h2>
+    <p class="text-sm text-muted">Émise le {{ v.issued_at|date:"d/m/Y" }} · valable jusqu'au {{ v.valid_until|date:"d/m/Y" }}{% if v.has_pdf %} · <a class="underline hover:text-gold" href="{% url 'account:quote_pdf' quote.number v.version_no %}">PDF</a>{% endif %}</p>
+  </div>
+  <div class="overflow-x-auto rounded-[var(--radius-card)] border border-line">
+  <table class="data-table w-full">
+    <thead><tr><th scope="col">Article</th><th scope="col" class="text-right">Qté</th><th scope="col" class="text-right">Prix unitaire</th><th scope="col" class="text-right">Remise</th><th scope="col" class="text-right">Total TTC</th></tr></thead>
+    <tbody>{% for l in v.lines %}<tr><td>{{ l.description }}<br><span class="text-xs text-muted">Réf. {{ l.sku }}</span></td><td class="text-right">{{ l.quantity }}</td><td class="text-right">{{ l.unit_price|euros }}</td><td class="text-right">{% if l.discount_amount %}−{{ l.discount_amount|euros }}{% else %}—{% endif %}</td><td class="text-right">{{ l.total|euros }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="4" class="text-right font-bold">Total TTC</td><td class="text-right font-bold text-gold">{{ v.total|euros }}</td></tr></tfoot>
+  </table>
+  </div>
+  {% if v.terms %}<p class="mt-3 text-sm text-muted">{{ v.terms|linebreaksbr }}</p>{% endif %}
+</section>
+{% endfor %}
+{% if can_accept %}
+<form method="post" class="card mt-8 grid gap-4 !p-6">
+  {% csrf_token %}
+  <p class="text-sm">En acceptant ce devis (version {{ quote.current.version_no }}, {{ quote.current.total|euros }}), vous demandez la commande des articles ci-dessus. Un conseiller vérifie leur disponibilité et vous confirme la commande.</p>
+  <button class="btn justify-self-start" type="submit">J'accepte ce devis</button>
+</form>
+{% elif quote.status == "ACCEPTED" %}<p class="card mt-8 !p-5 text-sm">Accepté le {{ quote.accepted_at|date:"d/m/Y à H:i" }}. Un conseiller prépare votre commande.</p>{% endif %}
+{% endblock %}

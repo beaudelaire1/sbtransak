@@ -1,0 +1,25 @@
+{% extends "layouts/public.html" %}
+{% block title %}À propos — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="wrap page-head">
+  <p class="kicker">À propos</p>
+  <h1 class="display text-[clamp(2.6rem,6vw,4.6rem)]">{{ business.tagline }}.</h1>
+</section>
+<section class="wrap grid gap-12 pb-24 md:grid-cols-[1.2fr_1fr]">
+  <div class="legal">
+    <p>{{ business.trade_name }} vend des véhicules neufs et d'occasion et des pièces automobiles en {{ business.area }}. Nous recherchons pour vous le véhicule ou la pièce qui convient, en stock ou sur commande, et nous organisons le transport de la France jusqu'en {{ business.area }}.</p>
+    <h2>Notre méthode</h2>
+    <ul>
+      <li>Des prix affichés, toutes remises comprises, et confirmés avant tout engagement.</li>
+      <li>Des véhicules préparés et contrôlés avant leur mise en vente.</li>
+      <li>Des compatibilités de pièces affichées avec leur niveau de vérification.</li>
+    </ul>
+  </div>
+  <aside class="card grid content-start gap-3">
+    <h2 class="text-lg font-bold">Nous contacter</h2>
+    {% for phone in business.phones %}<a class="hover:text-gold" href="tel:{{ phone|cut:' ' }}">{{ phone }}</a>{% endfor %}
+    {% if business.public_email %}<a class="hover:text-gold" href="mailto:{{ business.public_email }}">{{ business.public_email }}</a>{% endif %}
+    <a class="btn mt-3 justify-center" href="{% url 'storefront:contact' %}">Écrire un message <span aria-hidden="true">↗</span></a>
+  </aside>
+</section>
+{% endblock %}

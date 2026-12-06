@@ -1,0 +1,26 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Devis{% endblock %}
+{% block content %}
+<p class="kicker">Ventes</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Devis</h1>
+{% include "backoffice/components/tabs.html" %}
+<p class="mt-4 text-sm text-muted">Un devis se crée depuis la <a class="font-semibold hover:text-gold" href="{% url 'backoffice:customers' %}">fiche du client</a>.</p>
+<form class="mt-4 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="q">Numéro</label><input class="form-control" id="q" name="q" value="{{ q }}"></div>
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Numéro</th><th scope="col">Client</th><th scope="col">Version</th><th scope="col">Valable jusqu'au</th><th scope="col" class="text-right">Total</th><th scope="col">Statut</th></tr></thead>
+  <tbody>{% for q, c in page.object_list %}<tr>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:quote' q.id %}">{{ q.number }}</a></td>
+    <td>{% if c %}<a class="hover:text-gold" href="{% url 'backoffice:customer' c.id %}">{{ c.display_name }}</a>{% endif %}</td>
+    <td class="text-sm">v{{ q.current.version_no }}</td>
+    <td class="text-sm whitespace-nowrap">{{ q.current.valid_until|date:"d/m/Y" }}</td>
+    <td class="text-right whitespace-nowrap">{{ q.current.total|euros:"2" }}</td>
+    <td><span class="badge{% if q.status == 'ACCEPTED' or q.status == 'CONVERTED' %} badge-ok{% elif q.status == 'SENT' %} badge-gold{% endif %}">{{ q.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun devis.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

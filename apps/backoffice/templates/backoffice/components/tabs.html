@@ -1,0 +1,1 @@
+<nav class="mt-5 flex flex-wrap gap-2 border-b border-line pb-3" aria-label="Sous-sections">{% for name, label in tabs %}{% url name as u_tab %}<a class="btn btn-sm{% if request.path != u_tab and active != name %} btn-ghost{% endif %}" href="{{ u_tab }}"{% if request.path == u_tab or active == name %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>

@@ -1,0 +1,21 @@
+<section class="card grid gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-lg font-bold">Publication</h2>
+    <span class="badge {% if product.status == 'PUBLISHED' %}badge-ok{% elif product.status == 'DRAFT' %}badge-gold{% endif %}">{{ product.status_label }}</span>
+  </div>
+  {% if publication_problems %}<ul class="list-disc pl-5 text-sm text-gold-light">{% for p in publication_problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  {% if product.status == "PUBLISHED" %}<a class="text-sm text-gold underline" href="{% if product.kind == 'VEHICLE' %}{% url 'storefront:vehicle_detail' product.slug %}{% else %}{% url 'storefront:part_detail' product.slug %}{% endif %}" target="_blank" rel="noopener">Voir la fiche publique ↗</a>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% if perms.catalog.publish_product %}
+      {% if product.status == "DRAFT" or product.status == "UNPUBLISHED" %}<form method="post" action="{% url 'backoffice:product_publication' product.id 'publier' %}">{% csrf_token %}<button class="btn btn-sm" type="submit"{% if publication_problems %} disabled{% endif %}>Publier</button></form>{% endif %}
+      {% if product.status == "PUBLISHED" %}<form class="flex gap-2" method="post" action="{% url 'backoffice:product_publication' product.id 'depublier' %}">{% csrf_token %}<input class="form-control text-sm" name="reason" placeholder="Motif" aria-label="Motif de dépublication"><button class="btn btn-ghost btn-sm" type="submit">Dépublier</button></form>{% endif %}
+    {% endif %}
+    {% if perms.catalog.archive_product and product.status != "PUBLISHED" and product.status != "ARCHIVED" %}<form class="flex gap-2" method="post" action="{% url 'backoffice:product_publication' product.id 'archiver' %}">{% csrf_token %}<input class="form-control text-sm" name="reason" placeholder="Motif" aria-label="Motif d'archivage"><button class="btn btn-ghost btn-sm" type="submit">Archiver</button></form>{% endif %}
+  </div>
+  {% if perms.catalog.manage_prices %}
+  <form class="flex flex-wrap items-end gap-2 border-t border-line pt-4" method="post" action="{% url 'backoffice:product_price' product.id %}">{% csrf_token %}
+    {% include "components/field.html" with field=price_form.list_price %}<button class="btn btn-ghost btn-sm" type="submit">Changer le prix</button>
+  </form>
+  {% else %}<p class="text-sm">Prix catalogue : <strong>{{ product.list_price|euros }}</strong></p>{% endif %}
+  {% if product.price.discount %}<p class="text-sm text-muted">Promotion active : −{{ product.price.discount|euros }} → <strong class="text-cream">{{ product.price.effective_price|euros }}</strong></p>{% endif %}
+</section>

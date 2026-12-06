@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ full_name }},
+
+{% if invited_by %}{{ invited_by }} vous a ouvert un accès{% else %}Un accès vous a été ouvert{% endif %} à l'espace de gestion de {{ business.trade_name }} ({{ email }}).
+
+1. Choisissez votre mot de passe (lien valable une heure) :
+{{ setup_url }}
+
+2. À la première ouverture de la gestion, activez la double authentification.
+
+Lien expiré ? Utilisez « Mot de passe oublié » sur la page de connexion.
+
+L'équipe {{ business.trade_name }}
+{% endautoescape %}

@@ -1,0 +1,47 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Rachat à un particulier{% endblock %}
+{% block content %}
+<p class="kicker">{% if perms.procurement.view_procurement %}<a href="{% url 'backoffice:direct_purchases' %}">Achats directs</a>{% else %}Achats{% endif %}</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Enregistrer un rachat</h1>
+<p class="mt-2 max-w-3xl text-sm text-muted">Le bien entre en stock à son prix d'achat et, s'il est d'occasion, il est inscrit au registre des objets mobiliers avec l'identité du vendeur (chiffrée). Tout est enregistré en une seule opération : si une information manque, rien n'est créé.</p>
+<form class="mt-6 grid gap-6 xl:grid-cols-2" method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<p class="rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm xl:col-span-2" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+  <fieldset class="card grid content-start gap-3 md:grid-cols-2">
+    <legend class="sr-only">Le bien</legend>
+    <h2 class="text-lg font-bold md:col-span-2">Le bien</h2>
+    {% include "components/field.html" with field=form.kind %}
+    {% include "components/field.html" with field=form.purchased_at %}
+    <fieldset class="field md:col-span-2"><legend class="mb-2">{{ form.product_mode.label }}</legend><div class="flex flex-wrap gap-4">{% for opt in form.product_mode %}<label class="choice">{{ opt.tag }} {{ opt.choice_label }}</label>{% endfor %}</div></fieldset>
+    {% include "components/field.html" with field=form.sku %}
+    {% include "components/field.html" with field=form.title %}
+    {% include "components/field.html" with field=form.category_id %}
+    {% include "components/field.html" with field=form.condition %}
+    {% include "components/field.html" with field=form.condition_grade %}
+    {% include "components/field.html" with field=form.list_price %}
+    {% include "components/field.html" with field=form.identification %}
+    {% include "components/field.html" with field=form.price %}
+    {% include "components/field.html" with field=form.payment_method %}
+    <p class="text-xs text-muted md:col-span-2">Fiche existante : indiquez sa référence interne (véhicule ou pièce). Nouvelle pièce : désignation, catégorie et état suffisent, la fiche est créée en brouillon non publié.</p>
+  </fieldset>
+  <fieldset class="card grid content-start gap-3 md:grid-cols-2">
+    <legend class="sr-only">Le vendeur</legend>
+    <h2 class="text-lg font-bold md:col-span-2">Le vendeur</h2>
+    <fieldset class="field md:col-span-2"><legend class="mb-2">{{ form.seller_kind.label }}</legend><div class="flex flex-wrap gap-4">{% for opt in form.seller_kind %}<label class="choice">{{ opt.tag }} {{ opt.choice_label }}</label>{% endfor %}</div></fieldset>
+    {% include "components/field.html" with field=form.first_name %}
+    {% include "components/field.html" with field=form.last_name %}
+    {% include "components/field.html" with field=form.company_name %}
+    {% include "components/field.html" with field=form.siret %}
+    {% include "components/field.html" with field=form.email %}
+    {% include "components/field.html" with field=form.phone %}
+    <div class="md:col-span-2">{% include "components/field.html" with field=form.address %}</div>
+    {% include "components/field.html" with field=form.birth_date %}
+    {% include "components/field.html" with field=form.birth_place %}
+    {% include "components/field.html" with field=form.document_type %}
+    {% include "components/field.html" with field=form.document_number %}
+    {% include "components/field.html" with field=form.document_issued_at %}
+    {% include "components/field.html" with field=form.document_issued_by %}
+    <p class="text-xs text-muted md:col-span-2">Particulier : pièce d'identité obligatoire (registre). Vérifiez l'original ; aucune copie n'est conservée ici.</p>
+  </fieldset>
+  <div class="xl:col-span-2"><button class="btn" type="submit">Enregistrer le rachat</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "pdf/base.html" %}
+{% block title %}Devis {{ quote.number }}{% endblock %}
+{% block heading %}<h1>Devis</h1><div><strong>{{ quote.number }}</strong>{% if version.version_no > 1 %} · version {{ version.version_no }}{% endif %}</div><div class="muted small">du {{ version.issued_at|date:"d/m/Y" }} · valable jusqu'au {{ version.valid_until|date:"d/m/Y" }}</div>{% endblock %}
+{% block content %}
+<table style="margin-bottom:14px"><tr>
+  <td style="border:0;width:50%;padding-left:0"><div class="muted small">Vendeur</div><strong>{{ seller.legal_name }}</strong>{% for l in seller.address %}<br>{{ l }}{% endfor %}{% if seller.siret %}<br>SIRET {{ seller.siret }}{% endif %}{% if seller.vat_number %}<br>TVA {{ seller.vat_number }}{% endif %}</td>
+  <td style="border:0"><div class="muted small">Client</div><strong>{{ customer.name }}</strong>{% for l in customer.address %}<br>{{ l }}{% endfor %}{% if customer.siret %}<br>SIRET {{ customer.siret }}{% endif %}{% if customer.email %}<br>{{ customer.email }}{% endif %}{% if customer.phone %}<br>{{ customer.phone }}{% endif %}</td>
+</tr></table>
+<table>
+  <thead><tr><th>Désignation</th><th>Réf.</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Remise</th><th class="num">TVA</th><th class="num">Total HT</th></tr></thead>
+  <tbody>
+    {% for line in lines %}<tr><td>{{ line.description_snapshot }}</td><td>{{ line.sku_snapshot|default:"—" }}</td><td class="num">{{ line.quantity }}</td><td class="num">{{ line.unit_price|floatformat:2 }} €</td><td class="num">{% if line.discount_amount %}−{{ line.discount_amount|floatformat:2 }} €{% else %}—{% endif %}</td><td class="num">{{ line.tax_rate|floatformat:"-2" }} %</td><td class="num">{{ line.line_net|floatformat:2 }} €</td></tr>{% endfor %}
+  </tbody>
+</table>
+<table style="width:48%;margin:12px 0 0 auto">
+  <tr><td>Montant brut</td><td class="num">{{ version.subtotal|floatformat:2 }} €</td></tr>
+  {% if version.discount_total %}<tr><td>Remises</td><td class="num">−{{ version.discount_total|floatformat:2 }} €</td></tr>{% endif %}
+  <tr><td>Taxes</td><td class="num">{{ version.tax_total|floatformat:2 }} €</td></tr>
+  <tr class="total"><td>Total TTC</td><td class="num">{{ version.total|floatformat:2 }} €</td></tr>
+</table>
+{% if not version.tax_total %}<p class="small">{{ settings.tax_exemption_text }}</p>{% endif %}
+{% if version.terms %}<p style="margin-top:12px"><strong>Conditions.</strong> {{ version.terms|linebreaksbr }}</p>{% endif %}
+<p class="small muted" style="margin-top:14px">Les prix sont garantis jusqu'au {{ version.valid_until|date:"d/m/Y" }}. La disponibilité des articles est confirmée à la commande. {{ settings.payment_terms }}</p>
+<table style="margin-top:22px"><tr>
+  <td style="border:0;width:50%;padding-left:0" class="small muted">Bon pour accord, date et signature du client</td>
+  <td style="border:1px solid #ccc;height:60px"></td>
+</tr></table>
+{% endblock %}

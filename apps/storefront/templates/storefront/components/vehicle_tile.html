@@ -1,0 +1,19 @@
+{% with card=tile.card %}
+<article class="tile">
+  <a class="tile-media" href="{% url 'storefront:vehicle_detail' card.slug %}" tabindex="-1" aria-hidden="true">
+    {% include "storefront/components/picture.html" with image=card.image alt=card.title %}
+    <span class="tile-badges">{% include "storefront/components/status.html" with status=tile.status %}{% if card.discount %}<span class="pill pill-gold">Promotion</span>{% endif %}</span>
+  </a>
+  <div class="tile-body">
+    <p class="text-xs font-bold tracking-[0.18em] text-gold uppercase">{{ card.make_name }} · {{ card.condition_label }}</p>
+    <h3 class="tile-title"><a href="{% url 'storefront:vehicle_detail' card.slug %}">{{ card.title }}</a></h3>
+    <ul class="tile-specs" aria-label="Caractéristiques">
+      {% if card.year %}<li>{{ card.year }}</li>{% endif %}
+      {% if card.mileage_km is not None %}<li>{{ card.mileage_km|number }} km</li>{% endif %}
+      {% if card.fuel_label %}<li>{{ card.fuel_label }}</li>{% endif %}
+      {% if card.gearbox_label %}<li>{{ card.gearbox_label }}</li>{% endif %}
+    </ul>
+    {% include "storefront/components/price.html" %}
+  </div>
+</article>
+{% endwith %}

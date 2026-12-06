@@ -1,0 +1,25 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Catégories, marques et promotions{% endblock %}
+{% block content %}
+<p class="kicker">Catalogue</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Catégories, marques, promotions</h1>
+<div class="mt-6 grid gap-6 xl:grid-cols-2">
+  <section class="card" id="categories">
+    <h2 class="mb-3 text-lg font-bold">Catégories</h2>
+    <ul class="grid gap-1 text-sm">{% for c in categories %}<li><span class="badge">{{ c.kind }}</span> {% if c.depth %}<span class="text-muted">{% for _ in "x"|rjust:c.depth %}—{% endfor %}</span> {% endif %}{{ c.name }}{% if not c.is_leaf %} <span class="text-xs text-muted">(parente)</span>{% endif %}</li>{% empty %}<li class="text-muted">Aucune catégorie.</li>{% endfor %}</ul>
+    {% if perms.catalog.change_product %}<form class="mt-5 grid gap-3 md:grid-cols-2" method="post">{% csrf_token %}{% include "backoffice/components/fields.html" with form=category_form %}<div class="md:col-span-2"><button class="btn btn-ghost btn-sm" type="submit">Ajouter la catégorie</button></div></form>{% endif %}
+  </section>
+  <section class="card" id="marques">
+    <h2 class="mb-3 text-lg font-bold">Marques</h2>
+    <ul class="flex flex-wrap gap-2">{% for b in brands %}<li class="badge">{{ b.name }}</li>{% empty %}<li class="text-muted">Aucune marque.</li>{% endfor %}</ul>
+    {% if perms.catalog.change_product %}<form class="mt-5 grid gap-3 md:grid-cols-2" method="post">{% csrf_token %}{% include "backoffice/components/fields.html" with form=brand_form %}<div class="md:col-span-2"><button class="btn btn-ghost btn-sm" type="submit">Ajouter la marque</button></div></form>{% endif %}
+  </section>
+  <section class="card xl:col-span-2" id="promotions">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-bold">Promotions</h2>{% if can_prices %}<a class="btn btn-sm" href="{% url 'backoffice:promotion_create' %}">Nouvelle promotion</a>{% endif %}</div>
+    <table class="data-table"><thead><tr><th scope="col">Nom</th><th scope="col">Remise</th><th scope="col">Période</th><th scope="col">Cible</th><th scope="col">État</th></tr></thead><tbody>
+      {% for p in promotions %}<tr><td>{% if can_prices %}<a class="font-semibold hover:text-gold" href="{% url 'backoffice:promotion_edit' p.id %}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td>{{ p.label }}</td><td class="text-sm">{{ p.starts_at|date:"d/m/Y H:i" }} → {{ p.ends_at|date:"d/m/Y H:i" }}</td><td class="text-sm">{{ p.product_ids|length }} produit{{ p.product_ids|length|pluralize }}, {{ p.category_ids|length }} catégorie{{ p.category_ids|length|pluralize }}</td><td><span class="badge{% if p.is_active %} badge-ok{% endif %}">{% if p.is_active %}Active{% else %}Inactive{% endif %}</span></td></tr>{% empty %}<tr><td colspan="5" class="text-muted">Aucune promotion.</td></tr>{% endfor %}
+    </tbody></table>
+    <p class="mt-3 text-xs text-muted">Les promotions ne se cumulent pas : la plus avantageuse s'applique (CAT-07).</p>
+  </section>
+</div>
+{% endblock %}

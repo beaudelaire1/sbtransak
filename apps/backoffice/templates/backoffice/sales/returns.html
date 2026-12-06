@@ -1,0 +1,30 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Retours clients{% endblock %}
+{% block content %}
+<p class="kicker">Ventes</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Retours clients</h1>
+{% include "backoffice/components/tabs.html" %}
+<p class="mt-4 text-sm text-muted">Un retour s'enregistre depuis la commande. À réception, une pièce remise en vente revient au stock à son coût de sortie et un avoir est préparé en brouillon.</p>
+<form class="mt-4 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Numéro</th><th scope="col">Commande</th><th scope="col">Motif</th><th scope="col">Articles</th><th scope="col">Statut</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>{% for r in page.object_list %}<tr>
+    <td class="font-semibold">{{ r.number }}<br><span class="text-xs text-muted">{{ r.requested_at|date:"d/m/Y" }}</span></td>
+    <td><a class="hover:text-gold" href="{% url 'backoffice:order' r.order_id %}">{{ r.order_number }}</a></td>
+    <td class="text-sm">{{ r.reason_label }}{% if r.withdrawal_deadline %}<br><span class="text-muted">échéance {{ r.withdrawal_deadline|date:"d/m/Y" }}</span>{% endif %}{% if r.comment %}<br><span class="text-muted">{{ r.comment }}</span>{% endif %}{% if r.refusal_reason %}<br>Refus : {{ r.refusal_reason }}{% endif %}</td>
+    <td class="text-sm">{% for lid, d, q, disp in r.lines %}{{ q }} × {{ d }} <span class="text-muted">({{ disp|lower }})</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+    <td><span class="badge{% if r.status == 'CLOSED' %} badge-ok{% elif r.status == 'RECEIVED' %} badge-gold{% endif %}">{{ r.status_label }}</span></td>
+    <td>{% if perms.sales.manage_returns %}<div class="grid gap-2">
+      {% if r.status == "REQUESTED" %}
+      <form method="post" action="{% url 'backoffice:return_action' r.id 'recevoir' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Réceptionner</button></form>
+      <form class="flex gap-2" method="post" action="{% url 'backoffice:return_action' r.id 'refuser' %}">{% csrf_token %}<label class="sr-only" for="refus-{{ r.id }}">Motif du refus</label><input class="form-control" id="refus-{{ r.id }}" name="reason" placeholder="Motif du refus" required><button class="btn btn-ghost btn-sm text-danger" type="submit">Refuser</button></form>
+      {% elif r.status == "RECEIVED" %}
+      <form method="post" action="{% url 'backoffice:return_action' r.id 'clore' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Clore</button></form>
+      {% endif %}</div>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun retour.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

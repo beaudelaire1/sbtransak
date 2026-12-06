@@ -1,0 +1,49 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{{ lead.title }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:leads' %}">Prospects</a> · {{ lead.party_name }}</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(1.8rem,3.6vw,3rem)]">{{ lead.title }}</h1>
+  <p class="flex flex-wrap gap-2"><span class="badge{% if lead.status == 'WON' %} badge-ok{% elif lead.status == 'OPEN' %} badge-gold{% endif %}">{{ lead.status_label }}</span>{% if lead.estimated_value is not None %}<span class="badge">{{ lead.estimated_value|euros }}</span>{% endif %}</p>
+</div>
+{% if lead.lost_reason %}<p class="mt-3 text-sm text-muted">Motif de perte : {{ lead.lost_reason }}</p>{% endif %}
+<div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-4">
+      <h2 class="text-lg font-bold">Échanges</h2>
+      {% for it in interactions %}<article class="border-b border-line pb-3"><p class="text-xs text-muted">{{ it.occurred_at|date:"d/m/Y H:i" }} · {{ it.kind_label }} · {{ it.author }}</p><p class="whitespace-pre-line text-sm">{{ it.content }}</p></article>{% empty %}<p class="text-sm text-muted">Aucun échange enregistré.</p>{% endfor %}
+      {% if perms.crm.manage_leads %}<form class="grid gap-3" method="post" action="{% url 'backoffice:lead_action' lead.id 'interaction' %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=interaction_form %}<button class="btn btn-sm justify-self-start" type="submit">Enregistrer l'échange</button></form>{% endif %}
+    </section>
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Relances</h2>
+      {% for fu in follow_ups %}<div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-sm">
+        <span><strong class="{% if fu.overdue %}text-danger{% endif %}">{{ fu.due_at|date:"d/m/Y H:i" }}</strong> · {{ fu.notes|default:"Relance" }} <span class="text-muted">({{ fu.assigned_to }})</span></span>
+        {% if fu.status == "TODO" and perms.crm.manage_leads %}<span class="flex gap-2">
+          <form method="post" action="{% url 'backoffice:follow_up_action' fu.id 'faite' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm" type="submit">Faite</button></form>
+          <form method="post" action="{% url 'backoffice:follow_up_action' fu.id 'annuler' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-ghost btn-sm" type="submit">Annuler</button></form>
+        </span>{% else %}<span class="badge">{{ fu.status_label }}</span>{% endif %}
+      </div>{% empty %}<p class="text-sm text-muted">Aucune relance.</p>{% endfor %}
+      {% if perms.crm.manage_leads and lead.status == "OPEN" %}<form class="grid gap-3 md:grid-cols-3 md:items-end" method="post" action="{% url 'backoffice:lead_action' lead.id 'relance' %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=follow_up_form %}<button class="btn btn-ghost btn-sm justify-self-start" type="submit">Planifier</button></form>{% endif %}
+    </section>
+    <section class="card"><h2 class="mb-3 text-lg font-bold">Historique</h2>{% include "backoffice/components/history.html" %}</section>
+  </div>
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-2">
+      <h2 class="text-lg font-bold">Client</h2>
+      <p class="font-semibold">{{ lead.party_name }}</p>
+      {% if lead.party_phone %}<p><a class="hover:text-gold" href="tel:{{ lead.party_phone }}">{{ lead.party_phone }}</a></p>{% endif %}
+      {% if lead.party_email %}<p><a class="hover:text-gold" href="mailto:{{ lead.party_email }}">{{ lead.party_email }}</a></p>{% endif %}
+      {% if product %}<p class="text-sm">Produit : <strong>{{ product.title }}</strong> <span class="text-muted">({{ product.sku }})</span></p>{% endif %}
+      <p class="text-sm text-muted">Suivi par {{ lead.assigned_to }} · créé le {{ lead.created_at|date:"d/m/Y" }}{% if lead.closed_at %} · clos le {{ lead.closed_at|date:"d/m/Y" }}{% endif %}</p>
+    </section>
+    {% if perms.crm.manage_leads %}
+      {% if lead.status == "OPEN" %}
+      <form class="card grid gap-3" method="post" action="{% url 'backoffice:lead_action' lead.id 'modifier' %}">{% csrf_token %}<h2 class="text-lg font-bold">Modifier</h2><input type="hidden" name="version" value="{{ lead.version }}">{% include "backoffice/components/fields.html" with form=edit_form %}<button class="btn btn-sm justify-self-start" type="submit">Enregistrer</button></form>
+      <form class="card grid gap-3" method="post" action="{% url 'backoffice:lead_action' lead.id 'perdu' %}">{% csrf_token %}<h2 class="text-lg font-bold">Clore comme perdu</h2><div class="field"><label for="reason">Motif</label><input class="form-control" id="reason" name="reason" maxlength="300" required></div><button class="btn btn-ghost btn-sm justify-self-start" type="submit">Clore</button></form>
+      {% elif lead.status == "LOST" %}
+      <form method="post" action="{% url 'backoffice:lead_action' lead.id 'rouvrir' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Rouvrir le prospect</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

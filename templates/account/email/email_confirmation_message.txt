@@ -1,0 +1,10 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}{% autoescape off %}Vous venez de créer ou de modifier votre compte client {{ business.trade_name }} avec cette adresse e-mail.
+
+{% if code %}Saisissez ce code de vérification dans la fenêtre ouverte de votre navigateur :
+
+{{ code }}{% else %}Pour confirmer qu'elle vous appartient, ouvrez le lien suivant :
+
+{{ activate_url }}{% endif %}
+
+Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.{% endautoescape %}{% endblock content %}

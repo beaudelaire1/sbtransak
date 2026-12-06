@@ -1,0 +1,12 @@
+{% extends "emails/base.html" %}
+{% block title %}{{ kind_label }} {{ number }}{% endblock %}
+{% block preheader %}{{ kind_label }} {{ number }} : {{ total }}.{% endblock %}
+{% block kicker_row %}{% with kicker=kind_label|add:" "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Bonjour {{ customer_name }},<br><span style="color:#D6A53A;">{% if kind == "CREDIT_NOTE" %}votre avoir est disponible.{% else %}votre facture est disponible.{% endif %}</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Vous trouverez ci-joint {% if kind == "CREDIT_NOTE" %}l'avoir{% elif kind == "DEPOSIT" %}la facture d'acompte{% else %}la facture{% endif %} <strong style="color:#F3F1EC;">{{ number }}</strong> du {{ issue_date }}, relative à votre commande {{ order_number }}.</p>
+{% include "notifications/email/_summary.html" %}
+{% if outstanding %}<p style="margin:0 0 16px 0;">Reste dû : <strong style="color:#F3F1EC;">{{ outstanding }}</strong>{% if due_date %}, à régler au plus tard le {{ due_date }}{% endif %}.</p>{% elif kind != "CREDIT_NOTE" %}<p style="margin:0 0 16px 0;">Cette facture est réglée. Merci !</p>{% endif %}
+<p style="margin:0 0 8px 0;font-size:13px;color:#8D8A84;">Conservez ce document : il fait foi pour la garantie et la comptabilité.</p>
+{% endblock %}
+{% block cta_row %}{% if payment_url and outstanding %}{% with cta_url=payment_url cta_label="Régler en ligne" %}{{ block.super }}{% endwith %}{% endif %}{% endblock %}

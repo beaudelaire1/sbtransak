@@ -1,0 +1,56 @@
+{% extends "layouts/public.html" %}
+{% block title %}Validation de la commande — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="wrap page-head pb-6">
+  <p class="kicker">Commande en ligne</p>
+  <h1 class="display text-[clamp(2.4rem,5vw,4rem)]">Validation</h1>
+</section>
+<section class="wrap grid gap-8 pb-24 lg:grid-cols-[1.6fr_1fr]">
+  <div class="grid content-start gap-6">
+    {% if errors %}<div class="card border-[var(--color-danger)]/60" role="alert">{% for e in errors %}<p class="text-[var(--color-danger)]">{{ e }}</p>{% endfor %}</div>{% endif %}
+    <div class="card">
+      <h2 class="mb-4 text-lg font-bold">Articles</h2>
+      <ul class="grid gap-3">
+        {% for line in cart.lines %}
+        <li class="flex flex-wrap justify-between gap-3 border-b border-line pb-3 text-sm"><span>{{ line.quantity }} × {{ line.title }} <span class="text-muted">(réf. {{ line.sku }})</span>{% if line.problem %}<br><span class="text-[var(--color-danger)]">{{ line.problem }}</span>{% endif %}</span><strong>{{ line.line_total|euros:"2" }}</strong></li>
+        {% endfor %}
+      </ul>
+      <p class="mt-4 text-right text-xl font-bold">Total TTC : {{ cart.total|euros:"2" }}</p>
+      <p class="mt-1 text-right text-sm"><a class="underline hover:text-gold" href="{% url 'storefront:cart' %}">Modifier le panier</a></p>
+    </div>
+    <div class="card grid gap-3 sm:grid-cols-2">
+      <div>
+        <h2 class="mb-2 text-lg font-bold">Vos coordonnées</h2>
+        <p>{{ customer.display_name|default:"Nom à compléter" }}</p>
+        <p class="text-sm text-muted">{{ customer.email }}{% if customer.phone %}<br>{{ customer.phone }}{% endif %}</p>
+        <a class="mt-2 inline-block text-sm underline hover:text-gold" href="{% url 'account:profile' %}">Modifier mon profil</a>
+      </div>
+      <div>
+        <h2 class="mb-2 text-lg font-bold">Facturation</h2>
+        {% if billing %}<p class="text-sm">{% for l in billing.lines %}{{ l }}<br>{% endfor %}</p>{% else %}<p class="text-sm text-muted">Aucune adresse enregistrée.</p>{% endif %}
+        <a class="mt-2 inline-block text-sm underline hover:text-gold" href="{% url 'account:addresses' %}">Gérer mes adresses</a>
+      </div>
+      <div class="sm:col-span-2">
+        <h2 class="mb-2 text-lg font-bold">Retrait</h2>
+        <p class="text-sm text-muted">Retrait en agence{% if business.address %} : {{ business.address }}{% endif %}. Nous vous prévenons par e-mail quand votre commande est prête.</p>
+      </div>
+    </div>
+  </div>
+  <form method="post" class="card grid content-start gap-4" aria-label="Validation">
+    {% csrf_token %}
+    <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+    <input type="hidden" name="expected_total" value="{{ cart.total }}">
+    <input type="hidden" name="cgv_version" value="{{ cgv.id }}">
+    <label class="text-sm font-semibold" for="notes">Remarque pour le conseiller (facultatif)</label>
+    <textarea id="notes" name="notes" rows="3" class="form-control" maxlength="2000">{{ notes }}</textarea>
+    {% if cgv %}
+    <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="accept_cgv" required class="mt-1 size-4 accent-[var(--color-gold)]">
+      <span>J'ai lu et j'accepte les <a class="underline hover:text-gold" href="{% url 'storefront:cgv' %}" target="_blank" rel="noopener">conditions générales de vente</a> (version {{ cgv.version_no }}).</span></label>
+    <button class="btn justify-center" type="submit"{% if not cart.orderable %} disabled{% endif %}>Envoyer ma commande · {{ cart.total|euros:"2" }}</button>
+    <p class="text-xs text-muted">Votre commande est transmise à un conseiller qui la confirme ; le stock vous est réservé pendant ce temps. Le règlement se fait en agence{% if online_payment %} ou en ligne{% endif %}, après confirmation.</p>
+    {% else %}
+    <p class="text-sm text-[var(--color-danger)]">La commande en ligne est momentanément indisponible : les conditions générales de vente ne sont pas encore publiées.</p>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

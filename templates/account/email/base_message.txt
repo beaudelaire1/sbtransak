@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}Bonjour,
+
+{% block content %}{% endblock content %}
+
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

@@ -1,0 +1,25 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Référentiel automobile{% endblock %}
+{% block content %}
+<p class="kicker">Catalogue</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Référentiel automobile</h1>
+<p class="mt-2 max-w-2xl text-sm text-muted">Constructeurs, modèles, configurations (motorisations) et équipements. Ils alimentent les fiches véhicules, le sélecteur du site et les compatibilités des pièces.</p>
+<div class="mt-6 grid gap-6 xl:grid-cols-2">
+  <section class="card" id="make"><h2 class="mb-3 text-lg font-bold">Constructeurs ({{ makes|length }})</h2>
+    <ul class="flex flex-wrap gap-2">{% for m in makes %}<li class="badge">{{ m.name }}</li>{% empty %}<li class="text-muted">Aucun.</li>{% endfor %}</ul>
+    {% if can_edit %}<form class="mt-4 flex flex-wrap items-end gap-3" method="post">{% csrf_token %}<input type="hidden" name="form" value="make">{% include "backoffice/components/fields.html" with form=forms.make %}<button class="btn btn-ghost btn-sm" type="submit">Ajouter</button></form>{% endif %}
+  </section>
+  <section class="card" id="model"><h2 class="mb-3 text-lg font-bold">Modèles ({{ models|length }})</h2>
+    <ul class="flex max-h-48 flex-wrap gap-2 overflow-y-auto">{% for m in models %}<li class="badge">{{ m.full_name }}</li>{% empty %}<li class="text-muted">Aucun.</li>{% endfor %}</ul>
+    {% if can_edit %}<form class="mt-4 grid gap-3 md:grid-cols-2" method="post">{% csrf_token %}<input type="hidden" name="form" value="model">{% include "backoffice/components/fields.html" with form=forms.model %}<div><button class="btn btn-ghost btn-sm" type="submit">Ajouter</button></div></form>{% endif %}
+  </section>
+  <section class="card xl:col-span-2" id="configuration"><h2 class="mb-3 text-lg font-bold">Configurations ({{ configurations|length }})</h2>
+    <div class="max-h-80 overflow-y-auto"><table class="data-table"><tbody>{% for c in configurations %}<tr><td>{{ c.make_name }} {{ c.model_name }}</td><td>{{ c.label }}</td><td class="text-sm">{{ c.years }}</td><td class="text-sm">{{ c.fuel_label }}{% if c.power_hp %} · {{ c.power_hp }} ch{% endif %}</td><td class="text-xs text-muted">{{ c.source }}</td></tr>{% empty %}<tr><td class="text-muted">Aucune configuration.</td></tr>{% endfor %}</tbody></table></div>
+    {% if can_edit %}<form class="mt-4 grid gap-3 md:grid-cols-3" method="post">{% csrf_token %}<input type="hidden" name="form" value="configuration">{% include "backoffice/components/fields.html" with form=forms.configuration %}<div class="md:col-span-3"><button class="btn btn-ghost btn-sm" type="submit">Ajouter la configuration</button></div></form>{% endif %}
+  </section>
+  <section class="card xl:col-span-2" id="feature"><h2 class="mb-3 text-lg font-bold">Équipements ({{ features|length }})</h2>
+    <ul class="flex flex-wrap gap-2">{% for ft in features %}<li class="badge">{{ ft.family_label }} · {{ ft.name }}</li>{% empty %}<li class="text-muted">Aucun.</li>{% endfor %}</ul>
+    {% if can_edit %}<form class="mt-4 flex flex-wrap items-end gap-3" method="post">{% csrf_token %}<input type="hidden" name="form" value="feature">{% include "backoffice/components/fields.html" with form=forms.feature %}<button class="btn btn-ghost btn-sm" type="submit">Ajouter</button></form>{% endif %}
+  </section>
+</div>
+{% endblock %}

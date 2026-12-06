@@ -1,0 +1,15 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Vous trouverez ci-joint le devis {{ number }}{% if version_no > 1 %} (version {{ version_no }}){% endif %}, valable jusqu'au {{ valid_until }}.
+{% for l in lines %}
+- {{ l.label }}{% if l.quantity > 1 %} × {{ l.quantity }}{% endif %} : {{ l.amount }}{% endfor %}
+{% for label, value in totals %}
+{{ label }} : {{ value }}{% endfor %}
+
+Pour l'accepter : {% if quote_url %}{{ quote_url }} (espace client), {% endif %}répondez à cet e-mail ou passez nous voir en agence.
+{% if business.phones %}Une question ? {{ business.phones.0 }}{% endif %}
+
+À très bientôt,
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

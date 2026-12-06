@@ -1,0 +1,30 @@
+<section class="card">
+  <h2 class="mb-4 text-lg font-bold">Photos <span class="text-sm font-normal text-muted">(la première est la principale)</span></h2>
+  {% if product.images %}
+  <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {% for image in product.images %}
+    <li class="rounded-xl border border-line p-3">
+      <img class="aspect-[4/3] w-full rounded-lg object-cover" src="{{ image.url }}" alt="{{ image.alt }}" loading="lazy">
+      {% if perms.catalog.change_product %}
+      <form class="mt-2 flex gap-2" method="post" action="{% url 'backoffice:product_image_action' product.id image.id 'texte' %}">{% csrf_token %}
+        <label class="sr-only" for="alt-{{ image.id }}">Texte alternatif</label><input id="alt-{{ image.id }}" class="form-control text-sm" name="alt_text" value="{{ image.alt }}" maxlength="200"><button class="btn btn-ghost btn-sm" type="submit">OK</button></form>
+      <div class="mt-2 flex flex-wrap gap-1">
+        {% if not forloop.first %}
+        <form method="post" action="{% url 'backoffice:product_image_action' product.id image.id 'principale' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Principale</button></form>
+        <form method="post" action="{% url 'backoffice:product_image_action' product.id image.id 'monter' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit" aria-label="Avancer">←</button></form>
+        {% endif %}
+        {% if not forloop.last %}<form method="post" action="{% url 'backoffice:product_image_action' product.id image.id 'descendre' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit" aria-label="Reculer">→</button></form>{% endif %}
+        <form method="post" action="{% url 'backoffice:product_image_action' product.id image.id 'supprimer' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm text-danger" type="submit">Supprimer</button></form>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-sm text-muted">Aucune photo. Au moins une photo est nécessaire pour publier.</p>{% endif %}
+  {% if perms.catalog.change_product %}
+  <form class="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" method="post" enctype="multipart/form-data" action="{% url 'backoffice:product_image_add' product.id %}">{% csrf_token %}
+    {% include "components/field.html" with field=image_form.image %}{% include "components/field.html" with field=image_form.alt_text %}
+    <button class="btn btn-sm" type="submit">Ajouter</button>
+  </form>
+  {% endif %}
+</section>

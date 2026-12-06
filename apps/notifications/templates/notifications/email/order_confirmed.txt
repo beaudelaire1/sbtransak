@@ -1,0 +1,17 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Votre commande {{ number }} est confirmée : les articles ci-dessous vous sont réservés.
+{% for l in lines %}
+- {{ l.label }}{% if l.quantity > 1 %} × {{ l.quantity }}{% endif %} : {{ l.amount }}{% endfor %}
+{% for label, value in totals %}
+{{ label }} : {{ value }}{% endfor %}
+{% if balance %}
+Reste à régler : {{ balance }}.{% if payment_url %}
+Paiement en ligne sécurisé : {{ payment_url }}{% endif %}{% endif %}
+
+Nous vous prévenons dès que votre commande est prête.
+
+À très bientôt,
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

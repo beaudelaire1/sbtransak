@@ -1,0 +1,7 @@
+{% extends "emails/base.html" %}
+{% block title %}{{ subject }}{% endblock %}
+{% block preheader %}{{ subject }}{% endblock %}
+{% block kicker_row %}<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#D6A53A;font-weight:700;">Votre compte</p>{% endblock %}
+{% block heading %}{{ subject }}{% endblock %}
+{% block body %}{% for p in paragraphs %}<p style="margin:0 0 16px 0;">{{ p|safe }}</p>{% endfor %}{% endblock %}
+{% block footer_note %}Message de sécurité lié à votre compte. Si vous n'êtes pas à l'origine de cette action, ignorez-le ou contactez-nous.{% endblock %}

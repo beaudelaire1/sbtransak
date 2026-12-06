@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Vous trouverez ci-joint {% if kind == "CREDIT_NOTE" %}l'avoir{% elif kind == "DEPOSIT" %}la facture d'acompte{% else %}la facture{% endif %} {{ number }} du {{ issue_date }}, relative à votre commande {{ order_number }}.
+{% for label, value in totals %}
+{{ label }} : {{ value }}{% endfor %}
+{% if outstanding %}
+Reste dû : {{ outstanding }}{% if due_date %}, à régler au plus tard le {{ due_date }}{% endif %}.{% if payment_url %}
+Paiement en ligne sécurisé : {{ payment_url }}{% endif %}{% endif %}
+
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

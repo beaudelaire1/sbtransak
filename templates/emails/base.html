@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+  <meta name="color-scheme" content="dark light">
+  <meta name="supported-color-schemes" content="dark light">
+  <title>{% block title %}{{ business.trade_name }}{% endblock %}</title>
+  <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+  <style>
+    :root { color-scheme: dark light; supported-color-schemes: dark light; }
+    body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table { border-collapse: collapse; mso-table-lspace: 0; mso-table-rspace: 0; }
+    a { color: #F0D384; }
+    @media (max-width: 620px) {
+      .sbt-container { width: 100% !important; }
+      .sbt-pad { padding-left: 22px !important; padding-right: 22px !important; }
+      .sbt-title { font-size: 26px !important; line-height: 32px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#07080A;">
+  {# Texte d'aperçu affiché par les messageries, puis espaces neutres pour ne pas afficher la suite. #}
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#07080A;opacity:0;">{% block preheader %}{% endblock %}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#07080A;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" class="sbt-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+          <tr>
+            <td class="sbt-pad" style="padding:0 36px 22px 36px;font-family:'Space Grotesk',Arial,Helvetica,sans-serif;font-size:20px;line-height:24px;font-weight:700;letter-spacing:2px;color:#F3F1EC;">
+              <a href="{{ site_url }}" style="color:#F3F1EC;text-decoration:none;">SB <span style="color:#D6A53A;">TRANSAK</span> GUYANE</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#0F1013;border:1px solid #23252B;border-top:3px solid #D6A53A;border-radius:14px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td class="sbt-pad" style="padding:36px 36px 8px 36px;">
+                    {% block kicker_row %}{% if kicker %}<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:16px;letter-spacing:3px;text-transform:uppercase;color:#D6A53A;font-weight:700;">{{ kicker }}</p>{% endif %}{% endblock %}
+                    <h1 class="sbt-title" style="margin:0 0 18px 0;font-family:'Space Grotesk',Arial,Helvetica,sans-serif;font-size:30px;line-height:36px;font-weight:700;color:#F3F1EC;">{% block heading %}{% endblock %}</h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="sbt-pad" style="padding:0 36px 8px 36px;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#D8D5CE;">
+                    {% block body %}{% endblock %}
+                  </td>
+                </tr>
+                {% block cta_row %}{% if cta_url %}
+                <tr>
+                  <td class="sbt-pad" style="padding:18px 36px 8px 36px;">
+                    <!--[if mso]>
+                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{ cta_url }}" style="height:48px;v-text-anchor:middle;width:280px;" arcsize="50%" stroke="f" fillcolor="#D6A53A">
+                      <w:anchorlock/><center style="color:#07080A;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">{{ cta_label }}</center>
+                    </v:roundrect>
+                    <![endif]-->
+                    <!--[if !mso]><!-- -->
+                    <a href="{{ cta_url }}" style="display:inline-block;background-color:#D6A53A;color:#07080A;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:999px;mso-hide:all;">{{ cta_label }} &#8599;</a>
+                    <!--<![endif]-->
+                    <p style="margin:14px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#8D8A84;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href="{{ cta_url }}" style="color:#F0D384;word-break:break-all;">{{ cta_url }}</a></p>
+                  </td>
+                </tr>
+                {% endif %}{% endblock %}
+                <tr>
+                  <td class="sbt-pad" style="padding:22px 36px 34px 36px;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#D8D5CE;">
+                    {% block signature %}À très bientôt,<br><strong style="color:#F3F1EC;">L'équipe {{ business.trade_name }}</strong>{% endblock %}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="sbt-pad" style="padding:24px 36px 0 36px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:19px;color:#8D8A84;">
+              <p style="margin:0 0 6px 0;color:#B9B6AF;"><strong>{{ business.trade_name }}</strong> · {{ business.tagline }}</p>
+              <p style="margin:0 0 6px 0;">{% if business.address %}{{ business.address }} · {% endif %}{{ business.area }}{% for p in business.phones %} · {{ p }}{% endfor %}{% if business.public_email %} · <a href="mailto:{{ business.public_email }}" style="color:#B9B6AF;">{{ business.public_email }}</a>{% endif %}</p>
+              <p style="margin:0;">{% block footer_note %}Cet e-mail vous est envoyé à la suite d'une action sur <a href="{{ site_url }}" style="color:#B9B6AF;">notre site</a>. Merci de ne pas répondre directement s'il provient d'une adresse « no-reply ».{% endblock %}</p>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

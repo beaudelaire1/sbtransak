@@ -1,0 +1,18 @@
+{% extends "pdf/base.html" %}
+{% block title %}Bon de commande {{ order.number }}{% endblock %}
+{% block heading %}<h1>Bon de commande</h1><div><strong>{{ order.number }}</strong></div><div class="muted small">du {{ order.ordered_at|date:"d/m/Y" }}{% if order.expected_at %} · livraison souhaitée le {{ order.expected_at|date:"d/m/Y" }}{% endif %}</div>{% endblock %}
+{% block content %}
+<table style="margin-bottom:14px"><tr>
+  <td style="border:0;width:50%;padding-left:0"><div class="muted small">Acheteur</div><strong>{{ business.legal_name|default:business.trade_name }}</strong><br>{{ business.address|default:business.area }}</td>
+  <td style="border:0"><div class="muted small">Fournisseur</div><strong>{{ party.display_name }}</strong>{% if supplier.address %}<br>{{ supplier.address }}{% endif %}{% if party.siret %}<br>SIRET {{ party.siret }}{% endif %}{% if party.email %}<br>{{ party.email }}{% endif %}</td>
+</tr></table>
+<table>
+  <thead><tr><th>Référence fournisseur</th><th>Désignation</th><th>Notre réf.</th><th class="num">Qté</th><th class="num">Prix unitaire ({{ order.currency }})</th><th class="num">Total ({{ order.currency }})</th></tr></thead>
+  <tbody>
+    {% for line, product, line_total in lines %}<tr><td>{{ line.supplier_reference|default:"—" }}</td><td>{{ product.title|default:"?" }}</td><td>{{ product.sku }}</td><td class="num">{{ line.quantity_ordered }}</td><td class="num">{{ line.unit_price|floatformat:"2" }}</td><td class="num">{{ line_total|floatformat:2 }}</td></tr>{% endfor %}
+    <tr class="total"><td colspan="5">Total hors taxes</td><td class="num">{{ total|floatformat:2 }} {{ order.currency }}</td></tr>
+  </tbody>
+</table>
+{% if order.notes %}<p style="margin-top:14px"><strong>Remarques.</strong> {{ order.notes|linebreaksbr }}</p>{% endif %}
+<p class="small muted" style="margin-top:18px">Conditions de paiement : {{ supplier.payment_terms_days }} jours. Merci de rappeler le numéro {{ order.number }} sur le bon de livraison et la facture.</p>
+{% endblock %}

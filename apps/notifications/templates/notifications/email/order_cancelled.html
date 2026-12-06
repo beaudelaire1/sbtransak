@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}Commande {{ number }} {{ status_label }}{% endblock %}
+{% block preheader %}Votre commande {{ number }} a été {{ status_label }}.{% endblock %}
+{% block kicker_row %}{% with kicker="Commande "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Bonjour {{ customer_name }},<br><span style="color:#D6A53A;">votre commande est {{ status_label }}.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">La commande <strong style="color:#F3F1EC;">{{ number }}</strong> a été {{ status_label }}.</p>
+{% if reason %}{% include "emails/_quote.html" with text=reason %}{% endif %}
+<p style="margin:0 0 16px 0;">Si un règlement a été encaissé, son remboursement vous est confirmé séparément. Pour toute question, répondez à cet e-mail{% if business.phones %} ou appelez-nous au <a href="tel:{{ business.phones.0|cut:' ' }}" style="color:#F0D384;text-decoration:none;font-weight:700;">{{ business.phones.0 }}</a>{% endif %}.</p>
+{% endblock %}

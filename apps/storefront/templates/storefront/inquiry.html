@@ -1,0 +1,52 @@
+{% extends "layouts/public.html" %}
+{% block title %}Votre demande{% if product %} : {{ product.title }}{% endif %} — {{ business.trade_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="section pt-40">
+  <div class="wrap grid gap-14 md:grid-cols-[1fr_1.15fr]">
+    <div>
+      <p class="kicker">Votre demande</p>
+      {% if product %}
+      <h1 class="display text-[clamp(2.2rem,5vw,3.6rem)]">{{ product.title }}</h1>
+      <p class="mt-3 text-muted">Référence {{ product.sku }}</p>
+      {% if product.main_image %}<div class="mt-6 aspect-[4/3] max-w-md overflow-hidden rounded-[var(--radius-card)] border border-line">{% include "storefront/components/picture.html" with image=product.main_image alt=product.title sizes="(min-width: 768px) 40vw, 100vw" %}</div>{% endif %}
+      {% else %}
+      <h1 class="display text-[clamp(2.2rem,5vw,3.6rem)]">Parlons de votre projet.</h1>
+      {% endif %}
+      <p class="mt-6 max-w-md text-muted">Un conseiller vous répond rapidement, aux heures d'ouverture. Une demande de réservation ou de devis ne vous engage pas.</p>
+    </div>
+    <div class="rounded-[var(--radius-card)] border border-line bg-ink-2 p-6 sm:p-10">
+{% partialdef inquiry-form inline %}
+<div id="formulaire-demande">
+{% if status == "sent" %}
+  <div class="rounded-2xl border border-gold/40 bg-ink-3 p-8" role="status">
+    <p class="display text-3xl text-gold">Merci !</p>
+    <p class="mt-3 text-cream">Votre demande a bien été transmise. Nous vous recontactons rapidement.</p>
+    {% if product %}<a class="btn btn-ghost mt-6" href="{% if product.kind == 'VEHICLE' %}{% url 'storefront:vehicle_detail' product.slug %}{% else %}{% url 'storefront:part_detail' product.slug %}{% endif %}">Retour à la fiche</a>{% endif %}
+  </div>
+{% else %}
+  {% if status == "limited" %}<p class="mb-6 rounded-xl border border-danger/50 bg-danger/10 px-5 py-4 text-sm" role="alert">Trop de demandes envoyées depuis cette connexion. Merci de réessayer dans quelques minutes{% if business.phones %} ou de nous appeler au {{ business.phones.0 }}{% endif %}.</p>{% endif %}
+  <form method="post" action="{{ request.get_full_path }}" class="grid gap-5" novalidate hx-post="{{ request.get_full_path }}" hx-target="#formulaire-demande" hx-swap="outerHTML">
+    {% csrf_token %}
+    <fieldset class="field{% if form.kind.errors %} has-error{% endif %}">
+      <legend class="mb-2">{{ form.kind.label }}</legend>
+      <div class="grid gap-2 sm:grid-cols-2">{% for radio in form.kind %}<label class="choice">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}</div>
+      {% for error in form.kind.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    </fieldset>
+    <div class="grid gap-5 sm:grid-cols-2">{% include "components/field.html" with field=form.first_name %}{% include "components/field.html" with field=form.last_name %}</div>
+    <div class="grid gap-5 sm:grid-cols-2">{% include "components/field.html" with field=form.phone %}{% include "components/field.html" with field=form.email %}</div>
+    {% include "components/field.html" with field=form.message %}
+    <div class="field{% if form.consent.errors %} has-error{% endif %}">
+      <label class="flex items-start gap-3 font-normal text-muted"><input class="mt-1" type="checkbox" name="{{ form.consent.html_name }}" id="{{ form.consent.id_for_label }}" {% if form.consent.value %}checked{% endif %} required><span>{{ form.consent.label }} <a class="underline hover:text-gold" href="{% url 'storefront:privacy' %}">Confidentialité</a>.</span></label>
+      {% for error in form.consent.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    </div>
+    <div class="absolute -left-[9999px]" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Ne pas remplir</label>{{ form.website }}</div>
+    <button class="btn justify-self-start" type="submit">Envoyer ma demande <span aria-hidden="true">↗</span><span class="htmx-indicator" aria-hidden="true">…</span></button>
+  </form>
+{% endif %}
+</div>
+{% endpartialdef %}
+    </div>
+  </div>
+</section>
+{% endblock %}

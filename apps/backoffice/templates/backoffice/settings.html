@@ -1,0 +1,70 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Paramètres et décisions{% endblock %}
+{% block content %}
+<p class="kicker">Administration</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Paramètres et décisions</h1>
+
+<section id="verrous" class="mt-10">
+  <h2 class="display text-2xl">Décisions métier (D-01 à D-21)</h2>
+  <p class="mt-2 max-w-3xl text-sm text-muted">Tant qu'une décision est en attente, le comportement par défaut s'applique et les fonctions qui en dépendent restent bloquées côté serveur.</p>
+  <div class="mt-6 grid gap-3">
+    {% for gate in gates %}
+{% partialdef gate-row inline %}
+<article id="gate-{{ gate.code }}" class="card !p-5">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="max-w-3xl">
+      <p class="font-semibold"><span class="text-gold">{{ gate.code }}</span> · {{ gate.subject }}</p>
+      <p class="mt-1 text-sm text-muted">{{ gate.question }}</p>
+      <p class="mt-3 text-sm"><span class="text-muted">Par défaut :</span> {{ gate.default_behaviour }}</p>
+      {% if gate.status == "DECIDED" %}
+      <p class="mt-3 text-sm"><span class="text-muted">Décision :</span> {{ gate.decision }}</p>
+      <p class="mt-1 text-xs text-muted">{{ gate.decided_by }} · {{ gate.decided_at|date:"d/m/Y H:i" }}</p>
+      {% endif %}
+    </div>
+    <span class="badge {% if gate.status == 'DECIDED' %}badge-ok{% else %}badge-gold{% endif %}">{{ gate.status_label }}</span>
+  </div>
+  {% if can_decide %}
+  <details class="mt-4" {% if form %}open{% endif %}>
+    <summary class="cursor-pointer text-sm font-semibold text-gold-light">{% if gate.status == "DECIDED" %}Réviser la décision{% else %}Trancher{% endif %}</summary>
+    <form class="mt-3 grid gap-3" method="post" action="{% url 'backoffice:gate_decide' gate.code %}"
+          hx-post="{% url 'backoffice:gate_decide' gate.code %}" hx-target="#gate-{{ gate.code }}" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="version" value="{{ gate.version }}">
+      {% if form.non_field_errors %}<p class="error" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+      <label class="text-sm font-semibold" for="decision-{{ gate.code }}">Décision retenue</label>
+      <textarea class="form-control" id="decision-{{ gate.code }}" name="decision" rows="3" required>{% if form %}{{ form.decision.value|default:"" }}{% else %}{{ gate.decision }}{% endif %}</textarea>
+      {% for error in form.decision.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
+      <button class="btn btn-sm justify-self-start" type="submit">Enregistrer la décision <span class="htmx-indicator" aria-hidden="true">…</span></button>
+    </form>
+  </details>
+  {% endif %}
+</article>
+{% endpartialdef %}
+    {% endfor %}
+  </div>
+</section>
+
+<section id="entreprise" class="mt-14">
+  <h2 class="display text-2xl">Coordonnées et paramètres de l'entreprise</h2>
+  <p class="mt-2 max-w-3xl text-sm text-muted">Affichés sur le site public. Laissez vide tout ce qui n'est pas encore validé par le client.</p>
+{% partialdef settings-form inline %}
+<div id="settings-form" class="card mt-6">
+  {% if saved %}<p class="mb-5 rounded-xl border border-gold/40 bg-ink-3 px-4 py-3 text-sm" role="status">Paramètres enregistrés.</p>{% endif %}
+  {% if can_manage_settings %}
+  <form class="grid gap-5 md:grid-cols-2" method="post" action="{% url 'backoffice:settings_update' %}"
+        hx-post="{% url 'backoffice:settings_update' %}" hx-target="#settings-form" hx-swap="outerHTML">
+    {% csrf_token %}
+    {% if settings_form.non_field_errors %}<p class="error md:col-span-2" role="alert">{{ settings_form.non_field_errors|join:" " }}</p>{% endif %}
+    {{ settings_form.version }}
+    {% for field in settings_form.visible_fields %}
+      {% include "components/field.html" %}
+    {% endfor %}
+    <button class="btn justify-self-start md:col-span-2" type="submit">Enregistrer <span class="htmx-indicator" aria-hidden="true">…</span></button>
+  </form>
+  {% else %}
+  <p class="text-sm text-muted">Lecture seule : modification réservée à la direction.</p>
+  {% endif %}
+</div>
+{% endpartialdef %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Demandes{% endblock %}
+{% block content %}
+<p class="kicker">Relation client</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Demandes</h1>
+<form class="mt-6 flex flex-wrap items-end gap-3" method="get" role="search">
+  <div class="field"><label for="q">Rechercher</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Nom, e-mail, téléphone"></div>
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in filters %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <label class="choice"><input type="checkbox" name="miennes" value="1"{% if mine %} checked{% endif %}> Mes demandes</label>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+{% include "backoffice/_inquiry_table.html" with items=page.object_list %}
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

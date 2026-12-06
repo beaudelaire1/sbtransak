@@ -1,0 +1,28 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:content' %}">Contenus</a> · Pages légales</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(1.8rem,3.6vw,3rem)]">{{ label }}</h1>
+  <p class="flex flex-wrap gap-2">{% if current %}<span class="badge badge-ok">En ligne : v{{ current.version_no }}</span>{% else %}<span class="badge badge-gold">Jamais publiée</span>{% endif %}{% if draft %}<span class="badge">Brouillon v{{ draft.version_no }}</span>{% endif %}</p>
+</div>
+<div class="mt-6 grid gap-6 xl:grid-cols-2">
+  <form class="card grid content-start gap-4" method="post" novalidate>{% csrf_token %}
+    <h2 class="text-lg font-bold">Rédaction</h2>
+    {% include "backoffice/components/fields.html" %}
+    <div class="flex flex-wrap gap-2">
+      <button class="btn" type="submit" name="action" value="save">Enregistrer le brouillon</button>
+      {% if draft %}<button class="btn btn-ghost" type="submit" name="action" value="publish" formnovalidate>Publier la version {{ draft.version_no }}</button>{% endif %}
+    </div>
+    <p class="text-xs text-muted">La publication est définitive : une version publiée ne peut plus être modifiée ni supprimée. Faites valider le texte par votre conseil avant de publier.</p>
+  </form>
+  <section class="card content-start">
+    <h2 class="mb-3 text-lg font-bold">Aperçu</h2>
+    <div class="legal">{{ preview }}</div>
+  </section>
+</div>
+<section class="card mt-6">
+  <h2 class="mb-3 text-lg font-bold">Versions publiées</h2>
+  <ol class="grid gap-2 text-sm">{% for v in versions %}{% if v.published_at %}<li class="flex flex-wrap gap-x-3 border-b border-line pb-2"><strong>v{{ v.version_no }}</strong><span class="text-muted">publiée le {{ v.published_at|date:"d/m/Y H:i" }}{% if v.effective_from %} · en vigueur le {{ v.effective_from|date:"d/m/Y" }}{% endif %}</span>{% if v.change_summary %}<span>{{ v.change_summary }}</span>{% endif %}</li>{% endif %}{% empty %}<li class="text-muted">Aucune version publiée.</li>{% endfor %}</ol>
+</section>
+{% endblock %}

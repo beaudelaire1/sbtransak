@@ -1,0 +1,60 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Devis {{ quote.number }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:quotes' %}">Devis</a></p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">{{ quote.number }} <span class="text-muted text-2xl">v{{ quote.current.version_no }}</span></h1>
+  <span class="badge{% if quote.status == 'ACCEPTED' or quote.status == 'CONVERTED' %} badge-ok{% elif quote.status == 'SENT' %} badge-gold{% endif %}">{{ quote.status_label }}</span>
+</div>
+<p class="mt-2 text-sm text-muted">Client : <a class="font-semibold hover:text-gold" href="{% url 'backoffice:customer' customer.id %}">{{ customer.display_name }}</a> · créé le {{ quote.created_at|date:"d/m/Y" }} par {{ quote.created_by }} · valable jusqu'au {{ quote.current.valid_until|date:"d/m/Y" }}</p>
+{% if quote.decline_reason %}<p class="mt-2 text-sm">Motif du refus : {{ quote.decline_reason }}</p>{% endif %}
+{% if quote.acceptance_note %}<p class="mt-2 text-sm">Acceptation : {{ quote.acceptance_note }} ({{ quote.accepted_at|date:"d/m/Y H:i" }})</p>{% endif %}
+<div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+  <section class="card">
+    <h2 class="mb-3 text-lg font-bold">Lignes de la version {{ quote.current.version_no }}{% if not editable %} (figée){% endif %}</h2>
+    {% url 'backoffice:quote_action' quote.id 'retirer-ligne' as remove_url %}{% url 'backoffice:quote_action' quote.id 'ligne' as line_url %}
+    {% if editable and perms.sales.manage_quotes %}{% include "backoffice/sales/_lines.html" with lines=quote.current.lines doc=quote.current editable=True show_margin=True %}{% else %}{% include "backoffice/sales/_lines.html" with lines=quote.current.lines doc=quote.current editable=False show_margin=True %}{% endif %}
+  </section>
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Actions</h2>
+      {% if quote.current.has_pdf %}<a class="btn btn-ghost btn-sm" href="{% url 'backoffice:quote_pdf' quote.current.id %}">Télécharger le devis (PDF)</a>{% endif %}
+      {% if quote.status == "DRAFT" and perms.sales.send_quote %}
+      <form method="post" action="{% url 'backoffice:quote_action' quote.id 'envoyer' %}">{% csrf_token %}<button class="btn btn-sm" type="submit"{% if not quote.current.lines %} disabled{% endif %}>Envoyer : figer et générer le PDF</button></form>
+      <p class="text-xs text-muted">Le client reçoit le devis par e-mail. La version envoyée ne se modifie plus.</p>
+      {% endif %}
+      {% if quote.status == "SENT" %}
+        {% if perms.sales.record_acceptance %}
+        <form class="grid gap-2" method="post" enctype="multipart/form-data" action="{% url 'backoffice:quote_action' quote.id 'accepter' %}">{% csrf_token %}
+          {% include "backoffice/components/fields.html" with form=acceptance_form %}
+          <button class="btn btn-sm" type="submit">Enregistrer l'acceptation</button>
+        </form>{% endif %}
+        {% if perms.sales.send_quote %}
+        <form method="post" action="{% url 'backoffice:quote_action' quote.id 'reviser' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Réviser : créer la version {{ quote.current.version_no|add:1 }}</button></form>
+        <form class="grid gap-2" method="post" action="{% url 'backoffice:quote_action' quote.id 'refuser' %}">{% csrf_token %}
+          <div class="field"><label for="decline">Motif du refus</label><input class="form-control" id="decline" name="reason"></div>
+          <button class="btn btn-ghost btn-sm text-danger" type="submit">Marquer refusé</button>
+        </form>{% endif %}
+      {% endif %}
+      {% if quote.status == "ACCEPTED" and perms.sales.create_order %}
+      <form method="post" action="{% url 'backoffice:quote_action' quote.id 'convertir' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Convertir en commande confirmée</button></form>
+      <p class="text-xs text-muted">Les prix du devis accepté sont repris ; la disponibilité est vérifiée et les articles réservés.</p>
+      {% endif %}
+      {% for o in orders %}<p class="text-sm">Commande : <a class="font-semibold hover:text-gold" href="{% url 'backoffice:order' o.id %}">{{ o.number }}</a></p>{% endfor %}
+    </section>
+    {% if editable and perms.sales.manage_quotes %}
+    <form class="card grid gap-3" method="post" action="{% url 'backoffice:quote_action' quote.id 'entete' %}">{% csrf_token %}
+      <h2 class="text-lg font-bold">Validité et conditions</h2>
+      {% include "backoffice/components/fields.html" with form=header_form %}
+      <div><button class="btn btn-ghost btn-sm" type="submit">Enregistrer</button></div>
+    </form>
+    {% elif quote.current.terms %}<section class="card"><h2 class="mb-2 text-lg font-bold">Conditions</h2><p class="text-sm whitespace-pre-line">{{ quote.current.terms }}</p></section>{% endif %}
+    {% if quote.versions|length > 1 %}
+    <section class="card"><h2 class="mb-3 text-lg font-bold">Versions</h2>
+      <ul class="grid gap-2 text-sm">{% for v in quote.versions %}<li>v{{ v.version_no }} · {{ v.total|euros:"2" }} · {% if v.issued_at %}envoyée le {{ v.issued_at|date:"d/m/Y" }}{% else %}brouillon{% endif %}{% if v.has_pdf %} · <a class="font-semibold hover:text-gold" href="{% url 'backoffice:quote_pdf' v.id %}">PDF</a>{% endif %}</li>{% endfor %}</ul>
+    </section>{% endif %}
+    <section class="card"><h2 class="mb-3 text-lg font-bold">Historique</h2>{% include "backoffice/components/history.html" %}</section>
+  </div>
+</div>
+{% endblock %}

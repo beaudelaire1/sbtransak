@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block title %}Commande {{ number }} confirmée{% endblock %}
+{% block preheader %}Votre commande {{ number }} est confirmée : vos articles sont réservés.{% endblock %}
+{% block kicker_row %}{% with kicker="Commande "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Merci {{ customer_name }},<br><span style="color:#D6A53A;">votre commande est confirmée.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Les articles ci-dessous vous sont réservés. Nous vous prévenons dès que votre commande est prête{% if method == "DELIVERY" %} à être livrée{% else %} à être retirée en agence{% endif %}.</p>
+{% include "notifications/email/_summary.html" %}
+{% if balance %}<p style="margin:0 0 16px 0;">Reste à régler : <strong style="color:#F3F1EC;">{{ balance }}</strong>.{% if payment_url %} Vous pouvez payer en ligne, en toute sécurité, avec le bouton ci-dessous.{% endif %}</p>{% endif %}
+{% endblock %}
+{% block cta_row %}{% if payment_url %}{% with cta_url=payment_url cta_label="Régler ma commande" %}{{ block.super }}{% endwith %}{% endif %}{% endblock %}

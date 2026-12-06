@@ -1,0 +1,39 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Registre des objets mobiliers{% endblock %}
+{% block content %}
+<p class="kicker">Achats</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Registre des objets mobiliers</h1>
+  <a class="btn btn-ghost btn-sm" href="{% url 'backoffice:register_access' %}">Journal des consultations</a>
+</div>
+<p class="mt-2 max-w-3xl text-sm text-muted">Biens d'occasion acquis, dans l'ordre d'inscription. Le registre ne se modifie pas : une erreur se corrige par une inscription rectificative. Chaque consultation est tracée avec son motif.</p>
+<form class="card mt-6 grid gap-3 md:grid-cols-4" method="get">
+  <div class="md:col-span-4">{% include "components/field.html" with field=form.reason %}</div>
+  {% include "components/field.html" with field=form.start %}
+  {% include "components/field.html" with field=form.end %}
+  {% include "components/field.html" with field=form.q %}
+  <div class="self-end"><button class="btn btn-sm" type="submit">Consulter</button></div>
+</form>
+{% if page is not None %}
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">N°</th><th scope="col">Inscrit le</th><th scope="col">Acquis le</th><th scope="col">Désignation</th><th scope="col">Identification</th><th scope="col">Vendeur</th><th scope="col" class="text-right">Prix</th><th scope="col">Origine</th></tr></thead>
+  <tbody>{% for e in page.object_list %}<tr>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:register_entry' e.id %}">{{ e.number }}</a></td>
+    <td class="whitespace-nowrap text-sm">{{ e.recorded_at|date:"d/m/Y H:i" }}</td>
+    <td class="whitespace-nowrap text-sm">{{ e.acquired_at|date:"d/m/Y" }}</td>
+    <td>{{ e.description }}{% if e.rectifies_number %}<br><span class="text-xs text-gold">Rectifie le n° {{ e.rectifies_number }}</span>{% endif %}{% if e.rectified_by %}<br><span class="text-xs text-danger">Rectifiée par le n° {{ e.rectified_by|join:", " }}</span>{% endif %}</td>
+    <td class="font-mono text-sm">{{ e.identification }}</td>
+    <td>{{ e.seller_name }}</td>
+    <td class="text-right whitespace-nowrap">{{ e.price|euros }}</td>
+    <td class="text-sm">{{ e.source_label }}{% if e.source_reference %}<br><span class="text-xs text-muted">{{ e.source_reference }}</span>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="8" class="py-10 text-center text-muted">Aucune inscription.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+<form class="mt-6 flex flex-wrap items-end gap-3" method="post" action="{% url 'backoffice:register_export' %}">{% csrf_token %}
+  {% for field in export_form %}<input type="hidden" name="{{ field.html_name }}" value="{{ field.value|default_if_none:''|stringformat:'s' }}">{% endfor %}
+  <button class="btn btn-ghost btn-sm" type="submit">Exporter en PDF (identités incluses)</button>
+  <span class="text-xs text-muted">L'export reprend le motif et la période ci-dessus ; il est tracé.</span>
+</form>
+{% endif %}
+{% endblock %}

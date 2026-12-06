@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}Règlement reçu{% endblock %}
+{% block preheader %}Nous avons bien reçu votre règlement de {{ amount }} pour la commande {{ order_number }}.{% endblock %}
+{% block kicker_row %}{% with kicker="Commande "|add:order_number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Merci {{ customer_name }},<br><span style="color:#D6A53A;">règlement bien reçu.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Nous avons enregistré votre règlement de <strong style="color:#F3F1EC;">{{ amount }}</strong> ({{ method_label|lower }}) le {{ received_at }} pour la commande <strong style="color:#F3F1EC;">{{ order_number }}</strong>.</p>
+{% if balance %}<p style="margin:0 0 16px 0;">Reste à régler : <strong style="color:#F3F1EC;">{{ balance }}</strong>.</p>{% else %}<p style="margin:0 0 16px 0;">Votre commande est entièrement réglée.</p>{% endif %}
+<p style="margin:0 0 8px 0;font-size:13px;color:#8D8A84;">Ce message n'est pas une facture. La facture vous est adressée à son émission.</p>
+{% endblock %}

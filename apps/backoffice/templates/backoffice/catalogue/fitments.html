@@ -1,0 +1,17 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Compatibilités{% endblock %}
+{% block content %}
+<p class="kicker">Catalogue</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Compatibilités</h1>
+<p class="mt-2 max-w-2xl text-sm text-muted">Une compatibilité confirmée porte une source, une date et un auteur. Les compatibilités non vérifiées ne sont jamais présentées comme certaines sur le site.</p>
+<nav class="mt-6 flex flex-wrap gap-2" aria-label="Filtrer par statut">
+  {% for v, l in statuses %}<a class="btn btn-sm {% if v != status %}btn-ghost{% endif %}" href="?statut={{ v }}">{{ l }}</a>{% endfor %}<a class="btn btn-sm {% if status %}btn-ghost{% endif %}" href="?statut=">Toutes</a>
+</nav>
+<div class="mt-6 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Pièce</th><th scope="col">Configuration</th><th scope="col">Statut</th><th scope="col">Vérification</th>{% if can_edit %}<th scope="col">Confirmer</th>{% endif %}</tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:part_detail' r.part_id %}#compatibilites">{{ r.part_title }}</a><br><span class="font-mono text-xs text-muted">{{ r.sku }}</span></td><td>{{ r.configuration_label }}</td><td><span class="badge{% if r.status == 'CONFIRMED' %} badge-ok{% elif r.status == 'INDICATIVE' %} badge-gold{% endif %}">{{ r.status_label }}</span></td><td class="text-sm text-muted">{{ r.source }}{% if r.verified_at %}<br>{{ r.verified_at|date:"d/m/Y" }}{% endif %}</td>
+    {% if can_edit %}<td>{% if r.status != "CONFIRMED" %}<form class="flex gap-2" method="post" action="{% url 'backoffice:part_fitment_add' r.part_id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="status" value="CONFIRMED"><input type="hidden" name="configuration_id" value="{{ r.configuration_id }}"><input class="form-control text-sm" name="source" placeholder="Source" aria-label="Source de vérification" required><button class="btn btn-ghost btn-sm" type="submit">Confirmer</button></form>{% endif %}</td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="5" class="py-10 text-center text-muted">Rien à afficher.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<form id="selecteur-vehicule" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" method="get" action="{% url 'storefront:parts' %}">
+  <div class="field"><label for="sel-make">Constructeur</label>
+    <select id="sel-make" name="make" hx-get="{% url 'storefront:vehicle_selector' %}" hx-include="#sel-make" hx-target="#selecteur-vehicule" hx-swap="outerHTML"><option value="">Choisir</option>{% for m in makes %}<option value="{{ m.id }}"{% if m.id == make_id %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="sel-model">Modèle</label>
+    <select id="sel-model" name="model"{% if not models %} disabled{% endif %} hx-get="{% url 'storefront:vehicle_selector' %}" hx-include="#sel-make, #sel-model" hx-target="#selecteur-vehicule" hx-swap="outerHTML"><option value="">Choisir</option>{% for m in models %}<option value="{{ m.id }}"{% if m.id == model_id %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="sel-year">Année</label>
+    <select id="sel-year" name="year"{% if not years %} disabled{% endif %} hx-get="{% url 'storefront:vehicle_selector' %}" hx-include="#sel-make, #sel-model, #sel-year" hx-target="#selecteur-vehicule" hx-swap="outerHTML"><option value="">Choisir</option>{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="sel-conf">Motorisation</label>
+    <select id="sel-conf" name="vehicule"{% if not configurations %} disabled{% endif %}><option value="">Choisir</option>{% for c in configurations %}<option value="{{ c.id }}">{{ c.label }}{% if c.power_hp %} · {{ c.power_hp }} ch{% endif %} ({{ c.years }})</option>{% endfor %}</select></div>
+  <div class="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-4">
+    <button class="btn btn-sm" type="submit"{% if not configurations %} disabled{% endif %}>Voir les pièces compatibles</button>
+    <noscript><button class="btn btn-ghost btn-sm" type="submit" name="etape" value="1">Étape suivante</button></noscript>
+  </div>
+</form>

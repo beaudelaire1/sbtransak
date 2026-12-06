@@ -1,0 +1,76 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Contenus{% endblock %}
+{% block content %}
+<p class="kicker">Site public</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Contenus</h1>
+
+<section class="mt-8" aria-labelledby="legal-title">
+  <h2 id="legal-title" class="text-xl font-bold">Pages légales</h2>
+  <p class="mt-1 text-sm text-muted">Chaque publication crée une version datée et figée. Les anciennes versions restent consultables.</p>
+  <div class="mt-4 overflow-x-auto"><table class="data-table">
+    <thead><tr><th scope="col">Document</th><th scope="col">Version en ligne</th><th scope="col">Brouillon</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <tbody>{% for kind, label, current, draft in legal %}<tr>
+      <td class="font-semibold">{{ label }}</td>
+      <td class="text-sm">{% if current %}v{{ current.version_no }} · publiée le {{ current.published_at|date:"d/m/Y" }}{% else %}<span class="badge badge-gold">Non publiée</span>{% endif %}</td>
+      <td class="text-sm">{% if draft %}v{{ draft.version_no }}{% if "[à compléter]" in draft.body %} · <span class="text-gold-light">à compléter</span>{% endif %}{% else %}—{% endif %}</td>
+      <td><a class="btn btn-ghost btn-sm" href="{% url 'backoffice:legal_edit' kind %}">Modifier</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="mt-10" aria-labelledby="faq-title">
+  <h2 id="faq-title" class="text-xl font-bold">Questions fréquentes</h2>
+  <div class="mt-4 grid gap-3">
+    {% for e in faq %}
+    <details class="card">
+      <summary class="cursor-pointer font-semibold">{{ e.question }} <span class="text-xs font-normal text-muted">· {{ e.theme_label }}{% if not e.is_published %} · masquée{% endif %}</span></summary>
+      <form class="mt-4 grid gap-3 md:grid-cols-2" method="post" action="{% url 'backoffice:faq_save' e.id %}">{% csrf_token %}
+        <div class="field"><label for="t-{{ e.id }}">Thème</label><select class="form-control" id="t-{{ e.id }}" name="theme">{% for v, l in faq_form.fields.theme.choices %}<option value="{{ v }}"{% if v == e.theme %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="p-{{ e.id }}">Ordre</label><input class="form-control" id="p-{{ e.id }}" type="number" min="0" name="position" value="{{ e.position }}"></div>
+        <div class="field md:col-span-2"><label for="q-{{ e.id }}">Question</label><input class="form-control" id="q-{{ e.id }}" name="question" maxlength="200" value="{{ e.question }}" required></div>
+        <div class="field md:col-span-2"><label for="a-{{ e.id }}">Réponse</label><textarea class="form-control" id="a-{{ e.id }}" name="answer" rows="4" required>{{ e.answer }}</textarea></div>
+        <label class="choice"><input type="checkbox" name="is_published"{% if e.is_published %} checked{% endif %}> Publiée</label>
+        <div class="flex gap-2 md:col-span-2"><button class="btn btn-sm" type="submit">Enregistrer</button><button class="btn btn-ghost btn-sm" type="submit" name="action" value="delete">Supprimer</button></div>
+      </form>
+    </details>
+    {% empty %}<p class="text-sm text-muted">Aucune question pour le moment.</p>{% endfor %}
+    <form class="card grid gap-3 md:grid-cols-2" method="post" action="{% url 'backoffice:faq_create' %}">{% csrf_token %}
+      <h3 class="font-bold md:col-span-2">Ajouter une question</h3>
+      {% include "backoffice/components/fields.html" with form=faq_form %}
+      <div class="md:col-span-2"><button class="btn btn-sm" type="submit">Ajouter</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="mt-10" aria-labelledby="banner-title">
+  <h2 id="banner-title" class="text-xl font-bold">Bannières</h2>
+  <div class="mt-4 overflow-x-auto"><table class="data-table">
+    <thead><tr><th scope="col">Emplacement</th><th scope="col">Titre</th><th scope="col">Diffusion</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <tbody>{% for b in banners %}<tr>
+      <td class="text-sm">{{ b.slot_label }}</td>
+      <td><span class="font-semibold">{{ b.title }}</span>{% if b.link %}<br><span class="text-xs text-muted">{{ b.link }}</span>{% endif %}</td>
+      <td class="text-sm">{{ b.starts_at|date:"d/m/Y H:i" }} → {{ b.ends_at|date:"d/m/Y H:i" }} {% if b.is_live %}<span class="badge badge-ok">En ligne</span>{% else %}<span class="badge">Programmée</span>{% endif %}</td>
+      <td><form method="post" action="{% url 'backoffice:banner_save' b.id %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit" name="action" value="end">Arrêter</button></form></td>
+    </tr>{% empty %}<tr><td colspan="4" class="py-6 text-center text-muted">Aucune bannière en cours ou programmée.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <form class="card mt-4 grid gap-3 md:grid-cols-2" method="post" enctype="multipart/form-data" action="{% url 'backoffice:banner_create' %}">{% csrf_token %}
+    <h3 class="font-bold md:col-span-2">Nouvelle bannière</h3>
+    {% include "backoffice/components/fields.html" with form=banner_form %}
+    <div class="md:col-span-2"><button class="btn btn-sm" type="submit">Programmer</button></div>
+  </form>
+</section>
+
+<section class="mt-10" aria-labelledby="showcase-title">
+  <h2 id="showcase-title" class="text-xl font-bold">Vitrines de l'accueil</h2>
+  <p class="mt-1 text-sm text-muted">En mode manuel, saisissez les références internes dans l'ordre d'affichage, séparées par des virgules.</p>
+  <div class="mt-4 grid gap-4 lg:grid-cols-2">
+    {% for s, form in showcases %}
+    <form class="card grid gap-3" method="post" action="{% url 'backoffice:showcase_save' s.slot %}">{% csrf_token %}
+      <h3 class="font-bold">{{ s.slot_label }}</h3>
+      {% include "backoffice/components/fields.html" %}
+      <button class="btn btn-sm justify-self-start" type="submit">Enregistrer</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

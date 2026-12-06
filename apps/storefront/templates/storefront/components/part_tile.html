@@ -1,0 +1,15 @@
+{% with card=tile.card %}
+<article class="tile">
+  <a class="tile-media aspect-square" href="{% url 'storefront:part_detail' card.slug %}" tabindex="-1" aria-hidden="true">
+    {% include "storefront/components/picture.html" with image=card.image alt=card.title class="h-full w-full object-contain bg-ink-3 p-4" %}
+    <span class="tile-badges">{% include "storefront/components/status.html" with status=tile.status %}{% if card.discount %}<span class="pill pill-gold">Promotion</span>{% endif %}</span>
+  </a>
+  <div class="tile-body">
+    <p class="text-xs font-bold tracking-[0.18em] text-gold uppercase">{{ card.brand_name|default:"Pièce" }} · {{ card.condition_label }}</p>
+    <h3 class="tile-title"><a href="{% url 'storefront:part_detail' card.slug %}">{{ card.title }}</a></h3>
+    {% if card.oem_refs %}<p class="text-xs text-muted">Réf. OEM : {{ card.oem_refs|join:", " }}</p>{% endif %}
+    {% if tile.fitment %}<p class="fitment fitment-{{ tile.fitment|lower }}">{{ tile.fitment_label }}</p>{% endif %}
+    {% include "storefront/components/price.html" %}
+  </div>
+</article>
+{% endwith %}

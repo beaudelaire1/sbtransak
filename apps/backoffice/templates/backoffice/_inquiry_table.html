@@ -1,0 +1,18 @@
+<div class="mt-5 overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th scope="col">Reçue</th><th scope="col">Type</th><th scope="col">Contact</th><th scope="col">Objet</th><th scope="col">Statut</th></tr></thead>
+    <tbody>
+      {% for i in items|default:inquiries %}
+      <tr>
+        <td class="whitespace-nowrap">{{ i.created_at|date:"d/m/Y H:i" }}</td>
+        <td>{{ i.kind_label }}<br><span class="text-xs text-muted">{{ i.channel_label }}</span></td>
+        <td>{{ i.party_name }}<br><span class="text-xs text-muted">{{ i.party_phone }}{% if i.party_email %} · {{ i.party_email }}{% endif %}</span></td>
+        <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:inquiry_detail' i.id %}">{{ i.subject }}</a><br><span class="text-sm text-muted">{{ i.message|truncatechars:120 }}</span></td>
+        <td><span class="badge {% if i.status == 'NEW' %}badge-gold{% endif %}">{{ i.status_label }}</span>{% if i.assigned_to %}<br><span class="text-xs text-muted">{{ i.assigned_to }}</span>{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="py-10 text-center text-muted">Aucune demande pour le moment.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

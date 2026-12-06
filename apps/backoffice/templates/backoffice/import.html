@@ -1,0 +1,48 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Imports Excel{% endblock %}
+{% block content %}
+<p class="kicker">Données en masse</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Imports Excel</h1>
+<nav class="mt-4 flex flex-wrap gap-2" aria-label="Type d'import">{% for k, label in kinds %}<a class="btn btn-sm{% if k != kind %} btn-ghost{% endif %}" href="?type={{ k }}"{% if k == kind %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<div class="mt-6 grid gap-6 xl:grid-cols-[1fr_1.4fr]">
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">1. {% if kind == "prices" %}Télécharger les prix actuels{% else %}Télécharger le modèle{% endif %}</h2>
+      <p class="text-sm text-muted">{% if kind == "prices" %}Le classeur liste tous les produits avec leur prix. Modifiez la colonne « prix », sans toucher à « reference_interne », puis réimportez le fichier.{% else %}Le classeur contient les bonnes colonnes, une ligne d'exemple à remplacer et une feuille « Aide »{% if kind == "parts" %}, ainsi que la liste des catégories et des marques{% endif %}.{% endif %}</p>
+      <a class="btn btn-ghost btn-sm justify-self-start" href="?type={{ kind }}&amp;modele=1">{% icon "download" %} {% if kind == "prices" %}Prix actuels (Excel){% else %}Modèle (Excel){% endif %}</a>
+    </section>
+    <form class="card grid content-start gap-4" method="post" enctype="multipart/form-data">{% csrf_token %}
+      <h2 class="text-lg font-bold">2. Importer le fichier</h2>
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <div class="field"><label for="file">Fichier Excel (.xlsx) ou CSV</label><input class="form-control" id="file" type="file" name="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required></div>
+      <fieldset class="field"><legend class="mb-2">Mode</legend>
+        <label class="choice"><input type="radio" name="mode" value="simulation" checked> Simulation (rien n'est enregistré)</label>
+        <label class="choice"><input type="radio" name="mode" value="import"> Import réel</label>
+      </fieldset>
+      <button class="btn justify-self-start" type="submit">Lancer</button>
+      <div class="text-sm text-muted">
+        <p>Seule la première feuille est lue ; la première ligne contient les noms des colonnes. 5 000 lignes et 5 Mo au plus. Un CSV (séparateur « ; » ou « , ») reste accepté.</p>
+        <p class="mt-2">Colonnes acceptées : {% for c in columns %}<code class="font-mono{% if c in required %} text-gold{% endif %}">{{ c }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}{% if required %} (en or : obligatoires){% endif %}.</p>
+        {% if kind == "parts" %}<p class="mt-2">Une référence interne déjà présente est ignorée : l'import ne modifie jamais une pièce existante.</p>
+        {% elif kind == "prices" %}<p class="mt-2">Chaque changement de prix est tracé dans le journal d'audit et déclenche les alertes de baisse de prix des clients abonnés.</p>
+        {% else %}<p class="mt-2">Un client déjà connu (même e-mail ou téléphone) est rattaché, jamais dupliqué.</p>{% endif %}
+      </div>
+    </form>
+  </div>
+  {% if report %}
+  <section class="card" aria-live="polite">
+    <h2 class="text-lg font-bold">{% if report.dry_run %}Simulation{% else %}Résultat{% endif %}</h2>
+    <p class="mt-2 flex flex-wrap gap-2">
+      {% if kind == "prices" %}<span class="badge badge-ok">{{ report.updated }} {% if report.dry_run %}à mettre à jour{% else %}mis à jour{% endif %}</span><span class="badge">{{ report.existing }} inchangé(s)</span>
+      {% else %}<span class="badge badge-ok">{{ report.created }} {% if report.dry_run %}à créer{% else %}créé(s){% endif %}</span><span class="badge">{{ report.existing }} déjà présent(s)</span>{% endif %}
+      <span class="badge{% if report.errors %} badge-gold{% endif %}">{{ report.errors }} erreur(s)</span>
+    </p>
+    {% if report.dry_run and report.created or report.dry_run and report.updated %}<p class="mt-2 text-sm text-muted">Rien n'a été enregistré. Corrigez les erreurs si besoin, puis relancez en « Import réel ».</p>{% endif %}
+    <div class="mt-4 max-h-[32rem] overflow-auto"><table class="data-table">
+      <thead><tr><th scope="col">Ligne</th><th scope="col">Élément</th><th scope="col">Résultat</th></tr></thead>
+      <tbody>{% for r in report.rows %}<tr><td>{{ r.line }}</td><td>{{ r.label }}</td><td class="text-sm{% if r.status == 'error' %} text-danger{% endif %}">{{ r.message }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

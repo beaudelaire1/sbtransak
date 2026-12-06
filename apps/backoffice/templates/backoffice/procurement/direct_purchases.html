@@ -1,0 +1,25 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Achats directs{% endblock %}
+{% block content %}
+<p class="kicker">Achats</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Achats directs</h1>
+  {% if perms.procurement.record_direct_purchase %}<a class="btn btn-sm" href="{% url 'backoffice:direct_purchase_create' %}">Enregistrer un rachat</a>{% endif %}
+</div>
+{% if perms.procurement.view_procurement %}{% include "backoffice/components/tabs.html" %}{% endif %}
+<p class="mt-4 text-sm text-muted">Rachats auprès de particuliers ou de sociétés, reprises et dépôts. Chaque bien d'occasion est inscrit au registre dans la même opération.</p>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Bien</th><th scope="col">Vendeur</th><th scope="col" class="text-right">Prix</th><th scope="col">Règlement</th><th scope="col">Réception</th><th scope="col">Registre</th></tr></thead>
+  <tbody>{% for d, p in rows %}<tr>
+    <td class="whitespace-nowrap text-sm">{{ d.purchased_at|date:"d/m/Y" }}</td>
+    <td class="text-sm">{{ d.kind_label }}</td>
+    <td>{{ p.title|default:"?" }}<br><span class="font-mono text-xs text-muted">{{ p.sku }}</span></td>
+    <td>{{ d.seller_name }}</td>
+    <td class="text-right whitespace-nowrap">{{ d.price|euros }}</td>
+    <td class="text-sm">{{ d.payment_label }}</td>
+    <td class="text-sm">{% if perms.procurement.view_procurement %}<a class="hover:text-gold" href="{% url 'backoffice:receipt' d.receipt_id %}">{{ d.receipt_number }}</a>{% else %}{{ d.receipt_number }}{% endif %}</td>
+    <td><span class="badge{% if d.registered %} badge-ok{% endif %}">{% if d.registered %}Inscrit{% else %}Neuf{% endif %}</span></td>
+  </tr>{% empty %}<tr><td colspan="8" class="py-10 text-center text-muted">Aucun achat direct.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

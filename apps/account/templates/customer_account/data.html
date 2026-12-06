@@ -1,0 +1,23 @@
+{% extends "layouts/account.html" %}
+{% block title %}Mes données — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display text-[clamp(2.4rem,5vw,4rem)]">Mes données personnelles</h1>
+<div class="mt-8 grid gap-6 xl:grid-cols-2">
+  <div class="card grid content-start gap-4">
+    <h2 class="text-lg font-bold">Exporter mes données</h2>
+    <p class="text-sm text-muted">Un fichier JSON avec votre compte, vos coordonnées, adresses, consentements, favoris, demandes, devis, commandes, factures et règlements.</p>
+    <a class="btn justify-self-start" href="?format=json">Télécharger mes données</a>
+  </div>
+  {% if not is_staff_member %}
+  <form method="post" class="card grid content-start gap-4" novalidate>
+    {% csrf_token %}
+    <h2 class="text-lg font-bold">Fermer mon compte</h2>
+    <p class="text-sm text-muted">Vous ne pourrez plus vous connecter. Les devis, commandes et factures restent conservés pendant la durée imposée par la loi (obligations comptables) ; vos autres données sont effacées par nos soins. Une commande en cours reste traitée.</p>
+    {% if form.non_field_errors %}<div role="alert" class="text-[var(--color-danger)]">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% include "components/field.html" %}{% endfor %}
+    <button class="btn btn-ghost justify-self-start" type="submit">Fermer définitivement mon compte</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

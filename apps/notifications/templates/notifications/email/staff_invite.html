@@ -1,0 +1,13 @@
+{% extends "emails/base.html" %}
+{% block title %}Votre accès à la gestion{% endblock %}
+{% block preheader %}Choisissez votre mot de passe puis activez la double authentification.{% endblock %}
+{% block kicker_row %}<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#D6A53A;font-weight:700;">Bienvenue dans l'équipe</p>{% endblock %}
+{% block heading %}Bonjour {{ full_name }},{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">{% if invited_by %}{{ invited_by }} vous a ouvert un accès{% else %}Un accès vous a été ouvert{% endif %} à l'espace de gestion de {{ business.trade_name }}, avec l'adresse <strong style="color:#F3F1EC;">{{ email }}</strong>.</p>
+<p style="margin:0 0 8px 0;"><strong style="color:#F3F1EC;">1.</strong> Choisissez votre mot de passe (12 caractères au moins) avec le bouton ci-dessous. Le lien est valable une heure.</p>
+<p style="margin:0 0 8px 0;"><strong style="color:#F3F1EC;">2.</strong> À la première ouverture de la gestion, activez la double authentification avec une application comme Google Authenticator ou Microsoft Authenticator.</p>
+<p style="margin:0 0 8px 0;font-size:14px;color:#8D8A84;">Lien expiré ? Utilisez « Mot de passe oublié » sur la page de connexion.</p>
+{% endblock %}
+{% block cta_row %}{% with cta_url=setup_url cta_label="Choisir mon mot de passe" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block footer_note %}Vous recevez cet e-mail car un compte collaborateur a été créé à votre nom. Si vous ne l'attendiez pas, ignorez-le.{% endblock %}

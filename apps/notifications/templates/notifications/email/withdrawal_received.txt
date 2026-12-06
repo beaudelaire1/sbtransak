@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Nous avons reçu le {{ requested_on }} votre demande de rétractation pour la commande {{ number }} (dossier {{ return_number }}), dans le délai qui expirait le {{ deadline }}.
+{% for l in lines %}
+- {{ l.label }} × {{ l.quantity }}{% endfor %}
+
+Rapportez les articles à l'agence, dans leur état d'origine, dans les 14 jours. Le remboursement des sommes versées intervient au plus tard 14 jours après la réception de votre demande ; il peut être différé jusqu'à la récupération des articles.
+
+Votre commande : {{ order_url }}
+
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

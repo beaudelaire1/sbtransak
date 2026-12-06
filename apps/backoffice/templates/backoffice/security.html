@@ -1,0 +1,45 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Mon compte et sécurité{% endblock %}
+{% block content %}
+<p class="kicker">Mon compte</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Mon compte et sécurité</h1>
+<p class="mt-2 text-sm text-muted">{{ user.get_full_name|default:overview.email }}{% if overview.employee_reference %} · matricule {{ overview.employee_reference }}{% endif %}{% if roles %} · {{ roles|join:", " }}{% endif %}</p>
+
+<section class="mt-8" aria-labelledby="s-access">
+  <h2 id="s-access" class="mb-3 text-lg font-bold">Accès au compte</h2>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <article class="card grid content-between gap-4">
+      <div>
+        <p class="dash-label">Mot de passe</p>
+        <p class="mt-3 text-sm text-muted">12 caractères au moins. Changez-le dès qu'un doute existe.</p>
+      </div>
+      <a class="btn btn-ghost btn-sm justify-self-start" href="{% url 'account_change_password' %}">{% icon "pencil" %} Modifier</a>
+    </article>
+    <article class="card grid content-between gap-4">
+      <div>
+        <p class="dash-label">Adresse e-mail</p>
+        <p class="mt-3 break-all font-semibold">{{ overview.email }}</p>
+        <p class="mt-2">{% if overview.email_verified %}<span class="badge badge-ok">Confirmée</span>{% else %}<span class="badge badge-gold">À confirmer</span>{% endif %}</p>
+      </div>
+      <a class="btn btn-ghost btn-sm justify-self-start" href="{% url 'account_email' %}">{% icon "settings" %} Gérer</a>
+    </article>
+    <article class="card grid content-between gap-4">
+      <div>
+        <p class="dash-label">Double authentification</p>
+        <p class="mt-3">{% if overview.has_mfa %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-gold">Inactive</span>{% endif %}</p>
+        <p class="mt-2 text-xs text-muted">{% if overview.recovery_codes_left is not None %}Codes de secours restants : <strong class="{% if overview.recovery_codes_left < 3 %}text-gold{% endif %}">{{ overview.recovery_codes_left }}</strong>{% else %}Aucun code de secours : générez-en pour ne pas perdre l'accès.{% endif %}</p>
+      </div>
+      <a class="btn btn-ghost btn-sm justify-self-start" href="{% url 'mfa_index' %}">{% icon "shield-check" %} {% if overview.has_mfa %}Gérer{% else %}Activer{% endif %}</a>
+    </article>
+  </div>
+</section>
+
+<section class="card mt-8 text-sm" aria-labelledby="s-session">
+  <h2 id="s-session" class="text-lg font-bold">Session</h2>
+  <ul class="mt-3 grid gap-2 text-muted">
+    <li>Dernière connexion : <strong>{{ overview.last_login|date:"d/m/Y à H:i"|default:"—" }}</strong> (heure de Cayenne).</li>
+    <li>Une session de gestion dure {{ session_hours }} heures au plus et se ferme après {{ idle_minutes }} minutes sans activité.</li>
+    <li>La double authentification est exigée pour chaque accès à la gestion.</li>
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Prospects{% endblock %}
+{% block content %}
+<p class="kicker">Relation client</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Prospects</h1>
+  <p class="text-sm text-muted">Valeur estimée des prospects ouverts : <strong class="text-ink">{{ open_value|euros }}</strong></p>
+</div>
+<form class="mt-6 flex flex-wrap items-end gap-3" method="get" role="search">
+  <div class="field"><label for="q">Rechercher</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Besoin, nom, e-mail"></div>
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Créé le</th><th scope="col">Besoin</th><th scope="col">Client</th><th scope="col">Responsable</th><th scope="col" class="text-right">Valeur</th><th scope="col">Statut</th></tr></thead>
+  <tbody>{% for l in page.object_list %}<tr>
+    <td class="whitespace-nowrap text-sm">{{ l.created_at|date:"d/m/Y" }}</td>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:lead_detail' l.id %}">{{ l.title }}</a></td>
+    <td>{{ l.party_name }}<br><span class="text-xs text-muted">{{ l.party_phone }}</span></td>
+    <td class="text-sm">{{ l.assigned_to }}</td>
+    <td class="text-right whitespace-nowrap">{% if l.estimated_value is not None %}{{ l.estimated_value|euros }}{% else %}—{% endif %}</td>
+    <td><span class="badge{% if l.status == 'WON' %} badge-ok{% elif l.status == 'OPEN' %} badge-gold{% endif %}">{{ l.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun prospect.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

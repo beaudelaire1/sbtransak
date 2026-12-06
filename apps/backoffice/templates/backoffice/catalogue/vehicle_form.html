@@ -1,0 +1,11 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Nouveau véhicule{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:vehicles' %}">Véhicules</a></p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Nouveau véhicule</h1>
+<p class="mt-2 max-w-2xl text-sm text-muted">Le véhicule est créé en préparation. Il devient publiable une fois prêt : champs obligatoires, prix d'achat saisi, au moins une photo.</p>
+<form class="card mt-6 grid gap-5 md:grid-cols-2" method="post" novalidate>{% csrf_token %}
+  {% include "backoffice/components/fields.html" %}
+  <div class="md:col-span-2"><button class="btn" type="submit">Créer le véhicule</button></div>
+</form>
+{% endblock %}

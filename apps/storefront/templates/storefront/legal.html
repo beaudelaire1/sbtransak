@@ -1,0 +1,21 @@
+{% extends "layouts/public.html" %}
+{% block title %}{{ title }} — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="wrap page-head">
+  <p class="kicker">Informations légales</p>
+  <h1 class="display text-[clamp(2.4rem,5vw,4rem)]">{{ title }}</h1>
+  {% if version %}<p class="mt-4 text-sm text-muted">Version {{ version.version_no }}{% if version.effective_from %}, en vigueur depuis le {{ version.effective_from|date:"j F Y" }}{% endif %}.</p>{% endif %}
+</section>
+<section class="wrap pb-24">
+  {% if version %}
+  <article class="legal">{{ version.html }}</article>
+  {% if history|length > 1 %}
+  <details class="mt-16 max-w-3xl text-sm text-muted"><summary class="cursor-pointer">Versions antérieures</summary>
+    <ul class="mt-3 grid gap-1">{% for v in history %}<li><a class="underline hover:text-gold" href="?version={{ v.version_no }}">Version {{ v.version_no }}</a>{% if v.effective_from %} — du {{ v.effective_from|date:"j F Y" }}{% endif %}{% if v.change_summary %} : {{ v.change_summary }}{% endif %}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% else %}
+  <div class="card max-w-3xl"><p>Ce document est en cours de validation et sera publié prochainement.</p><p class="mt-2 text-muted">Pour toute question, <a class="text-gold underline" href="{% url 'storefront:contact' %}">contactez-nous</a>.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

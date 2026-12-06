@@ -1,0 +1,51 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{{ product.title }}{% endblock %}
+{% block content %}
+{% with d=view.detail card=view.detail.card %}
+<p class="kicker"><a href="{% url 'backoffice:vehicles' %}">Véhicules</a> · {{ product.sku }}</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(1.8rem,3.6vw,3rem)]">{{ product.title }}</h1>
+  <p class="flex flex-wrap gap-2"><span class="badge{% if card.lifecycle == 'READY' %} badge-ok{% else %} badge-gold{% endif %}">{{ d.lifecycle_label }}</span>{% if stock %}<span class="badge">Stock {{ stock.on_hand }}{% if stock.allocated %} · réservé{% endif %}</span>{% else %}<span class="badge">Pas encore en stock</span>{% endif %}</p>
+</div>
+<div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+  <div class="grid content-start gap-6">
+    {% include "backoffice/components/images.html" %}
+    <form class="card grid gap-5 md:grid-cols-2" method="post" novalidate>{% csrf_token %}
+      <h2 class="text-lg font-bold md:col-span-2">Fiche</h2>
+      <input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="product_version" value="{{ product.version }}">
+      {% include "backoffice/components/fields.html" %}
+      {% if perms.catalog.change_product %}<div class="md:col-span-2"><button class="btn" type="submit">Enregistrer</button></div>{% endif %}
+    </form>
+  </div>
+  <div class="grid content-start gap-6">
+    {% include "backoffice/components/publication.html" %}
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Cycle de préparation</h2>
+      {% if view.readiness_problems %}<ul class="list-disc pl-5 text-sm text-gold-light">{% for p in view.readiness_problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+      <div class="flex flex-wrap gap-2">
+        {% for t in view.allowed_transitions %}
+          {% if t == "READY" and perms.vehicles.mark_ready %}<form method="post" action="{% url 'backoffice:vehicle_transition' d.card.id 'pret' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Marquer prêt</button></form>{% endif %}
+          {% if t == "PREPARATION" and card.lifecycle == "READY" and perms.vehicles.mark_ready %}<form class="flex gap-2" method="post" action="{% url 'backoffice:vehicle_transition' d.card.id 'preparation' %}">{% csrf_token %}<input class="form-control text-sm" name="reason" placeholder="Motif" aria-label="Motif"><button class="btn btn-ghost btn-sm" type="submit">Remettre en préparation</button></form>{% endif %}
+          {% if t == "PREPARATION" and card.lifecycle == "WITHDRAWN" and perms.vehicles.withdraw %}<form class="flex gap-2" method="post" action="{% url 'backoffice:vehicle_transition' d.card.id 'restaurer' %}">{% csrf_token %}<input class="form-control text-sm" name="reason" placeholder="Motif" aria-label="Motif"><button class="btn btn-ghost btn-sm" type="submit">Restaurer</button></form>{% endif %}
+          {% if t == "WITHDRAWN" and perms.vehicles.withdraw %}<form class="flex gap-2" method="post" action="{% url 'backoffice:vehicle_transition' d.card.id 'retirer' %}">{% csrf_token %}<input class="form-control text-sm" name="reason" placeholder="Motif" aria-label="Motif" required><button class="btn btn-ghost btn-sm" type="submit">Retirer de la vente</button></form>{% endif %}
+        {% endfor %}
+      </div>
+    </section>
+    {% if with_costs %}
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Coûts <span class="text-sm font-normal text-muted">(confidentiel)</span></h2>
+      <table class="data-table"><tbody>
+        {% for line in view.cost_lines %}<tr><td>{{ line.kind_label }}{% if line.description %}<br><span class="text-xs text-muted">{{ line.description }}</span>{% endif %}</td><td class="text-right whitespace-nowrap">{{ line.amount|euros }}</td><td>{% if perms.catalog.manage_costs %}<form method="post" action="{% url 'backoffice:vehicle_cost_remove' d.card.id line.id %}">{% csrf_token %}<button class="text-xs text-danger" type="submit" aria-label="Supprimer la ligne">✕</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">Aucune ligne de coût.</td></tr>{% endfor %}
+        <tr><th scope="row" class="text-left">Coût de revient</th><td class="text-right font-bold">{{ view.cost_price|euros }}</td><td></td></tr>
+        {% if margin is not None %}<tr><th scope="row" class="text-left text-muted">Marge brute sur le prix affiché</th><td class="text-right {% if margin < 0 %}text-danger{% endif %}">{{ margin|euros }}</td><td></td></tr>{% endif %}
+      </tbody></table>
+      {% if perms.catalog.manage_costs %}
+      <form class="mt-4 grid gap-3" method="post" action="{% url 'backoffice:vehicle_cost_add' d.card.id %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=cost_form %}<button class="btn btn-ghost btn-sm justify-self-start" type="submit">Ajouter</button></form>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if perms.inventory.view_stock %}<a class="btn btn-ghost btn-sm justify-self-start" href="{% url 'backoffice:stock_product' product.id %}">Stock et mouvements →</a>{% endif %}
+  </div>
+</div>
+{% endwith %}
+{% endblock %}

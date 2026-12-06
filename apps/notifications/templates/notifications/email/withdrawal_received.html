@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block title %}Rétractation enregistrée{% endblock %}
+{% block preheader %}Votre demande de rétractation pour la commande {{ number }} est enregistrée.{% endblock %}
+{% block kicker_row %}{% with kicker="Commande "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Bonjour {{ customer_name }},<br><span style="color:#D6A53A;">votre rétractation est enregistrée.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Nous avons reçu le {{ requested_on }} votre demande de rétractation pour la commande <strong style="color:#F3F1EC;">{{ number }}</strong> (dossier {{ return_number }}), dans le délai qui expirait le {{ deadline }}.</p>
+{% include "notifications/email/_summary.html" %}
+<p style="margin:0 0 16px 0;">Rapportez les articles à l'agence, dans leur état d'origine, dans les 14 jours. Le remboursement des sommes versées intervient au plus tard 14 jours après la réception de votre demande ; il peut être différé jusqu'à la récupération des articles.</p>
+{% endblock %}
+{% block cta_row %}{% with cta_url=order_url cta_label="Voir ma commande" %}{{ block.super }}{% endwith %}{% endblock %}

@@ -1,0 +1,12 @@
+{% autoescape off %}Nouvelle demande : {{ kind_label }}
+
+Nom : {{ party_name }}{% if party_phone %}
+Téléphone : {{ party_phone }}{% endif %}{% if party_email %}
+E-mail : {{ party_email }}{% endif %}{% if subject %}
+Objet : {{ subject }}{% endif %}
+
+{{ message }}
+
+Gestion : {{ site_url }}/gestion/demandes/
+Référence : {{ inquiry_id }}
+{% endautoescape %}

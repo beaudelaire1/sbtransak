@@ -1,0 +1,49 @@
+{% extends "layouts/public.html" %}
+{% load sbt %}
+{% block title %}Paiement de la commande {{ order.number }} — {{ business.trade_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="section pt-40">
+  <div class="wrap grid gap-12 md:grid-cols-[1.1fr_1fr]">
+    <div class="reveal">
+      <p class="kicker">Paiement sécurisé</p>
+      <h1 class="display text-[clamp(2.6rem,5.5vw,4.6rem)]">Commande<br><span class="text-gold">{{ order.number }}</span></h1>
+      <p class="mt-6 max-w-md text-muted">Vérifiez le détail de votre commande, puis réglez par carte bancaire sur la page sécurisée de notre prestataire de paiement. Vos données de carte ne transitent jamais par notre site.</p>
+      <ul class="mt-10 grid gap-3 text-sm text-muted">
+        <li class="flex gap-3"><span class="text-gold" aria-hidden="true">●</span> Paiement chiffré, authentification 3-D Secure de votre banque.</li>
+        <li class="flex gap-3"><span class="text-gold" aria-hidden="true">●</span> Confirmation par e-mail dès réception du paiement.</li>
+        <li class="flex gap-3"><span class="text-gold" aria-hidden="true">●</span> Une question ? {% if business.phones %}Appelez-nous au <a class="text-cream hover:text-gold" href="tel:{{ business.phones.0|cut:' ' }}">{{ business.phones.0 }}</a>.{% else %}<a class="text-cream hover:text-gold" href="{% url 'storefront:contact' %}">Contactez-nous</a>.{% endif %}</li>
+      </ul>
+    </div>
+    <div class="reveal rounded-[var(--radius-card)] border border-line bg-ink-2 p-6 sm:p-10">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-muted">Récapitulatif</h2>
+      <ul class="mt-5 divide-y divide-line">
+        {% for line in order.lines %}
+        <li class="flex items-start justify-between gap-4 py-3">
+          <span><span class="text-cream">{{ line.description }}</span>{% if line.quantity > 1 %} <span class="text-muted">× {{ line.quantity }}</span>{% endif %}</span>
+          <span class="whitespace-nowrap tabular-nums">{{ line.total|euros:"2" }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <dl class="mt-4 grid gap-2 border-t border-line pt-4 text-sm">
+        <div class="flex justify-between"><dt class="text-muted">Total de la commande</dt><dd class="tabular-nums">{{ order.total|euros:"2" }}</dd></div>
+        <div class="flex justify-between text-lg font-semibold"><dt>Reste à régler</dt><dd class="tabular-nums text-gold">{{ due|euros:"2" }}</dd></div>
+      </dl>
+      {% if error %}<p class="mt-6 rounded-xl border border-danger/50 bg-danger/10 px-5 py-4 text-sm" role="alert">{{ error }}</p>{% endif %}
+      {% if not due %}
+        <p class="mt-8 rounded-2xl border border-gold/40 bg-ink-3 p-6 text-cream" role="status">Cette commande est entièrement réglée. Merci !</p>
+      {% elif order.status == "CANCELLED" or order.status == "DRAFT" %}
+        <p class="mt-8 text-muted">Cette commande ne peut pas être réglée en ligne.</p>
+      {% elif available %}
+        <form method="post" class="mt-8">
+          {% csrf_token %}
+          <button class="btn w-full justify-center" type="submit">Payer {{ due|euros:"2" }} par carte <span aria-hidden="true">↗</span></button>
+          <p class="mt-3 text-center text-xs text-muted">Vous allez être redirigé vers la page de paiement sécurisée.</p>
+        </form>
+      {% else %}
+        <p class="mt-8 rounded-xl border border-line bg-ink-3 px-5 py-4 text-sm text-muted" role="status">Le paiement en ligne n'est pas encore activé. Réglez votre commande en agence ou par virement : <a class="text-cream hover:text-gold" href="{% url 'storefront:contact' %}?sujet=commande">contactez-nous</a>.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

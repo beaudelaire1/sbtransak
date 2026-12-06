@@ -1,0 +1,19 @@
+{% extends "layouts/account.html" %}
+{% block title %}Notifications — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div><p class="kicker">Espace client</p><h1 class="display text-[clamp(2.4rem,5vw,4rem)]">Notifications</h1></div>
+  {% if items %}<form method="post" action="{% url 'account:notifications_read_all' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Tout marquer comme lu</button></form>{% endif %}
+</div>
+<ul class="mt-8 grid gap-3">
+  {% for n in items %}
+  <li class="card !p-5 {% if n.is_read %}opacity-60{% else %}border-gold/40{% endif %}">
+    <p class="font-semibold">{% if n.link %}<a class="hover:text-gold" href="{{ n.link }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</p>
+    {% if n.body %}<p class="mt-1 text-sm text-muted">{{ n.body }}</p>{% endif %}
+    <p class="mt-2 text-xs text-muted">{{ n.created_at|date:"d/m/Y H:i" }}</p>
+  </li>
+  {% empty %}
+  <li class="card text-center text-muted">Vous serez prévenu ici de l'avancement de vos demandes, devis et commandes.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

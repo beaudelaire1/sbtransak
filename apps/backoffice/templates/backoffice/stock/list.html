@@ -1,0 +1,30 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Stock{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div><p class="kicker">Stock</p><h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Disponibilités</h1></div>
+  <div class="flex flex-wrap gap-2"><a class="btn btn-ghost btn-sm" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}export=xlsx">{% icon "download" %} Exporter (Excel)</a><a class="btn btn-ghost btn-sm" href="{% url 'backoffice:allocations' %}">Allocations</a><a class="btn btn-ghost btn-sm" href="{% url 'backoffice:counts' %}">Inventaires</a></div>
+</div>
+<div class="mt-6 grid gap-4 sm:grid-cols-3">
+  {% if value is not None %}<div class="card"><p class="text-sm text-muted">Valeur du stock (PMP)</p><p class="stat mt-2">{{ value|euros:"0" }}</p></div>{% endif %}
+  <a class="card hover:border-gold" href="?vue=alerte"><p class="text-sm text-muted">Articles sous le seuil</p><p class="stat mt-2">{{ low_count }}</p></a>
+  <a class="card hover:border-gold" href="?vue=rupture"><p class="text-sm text-muted">Voir les ruptures</p><p class="mt-2 text-gold">Disponible = 0 →</p></a>
+</div>
+<form class="mt-6 flex flex-wrap items-end gap-3" method="get" role="search">
+  <div class="field"><label for="q">Produit</label><input id="q" name="q" value="{{ q }}" placeholder="Titre ou référence interne"></div>
+  <div class="field"><label for="type">Type</label><select id="type" name="type"><option value="">Tous</option><option value="VEHICLE"{% if kind == "VEHICLE" %} selected{% endif %}>Véhicules</option><option value="PART"{% if kind == "PART" %} selected{% endif %}>Pièces</option></select></div>
+  <div class="field"><label for="vue">Vue</label><select id="vue" name="vue"><option value="">Tout</option><option value="alerte"{% if show == "alerte" %} selected{% endif %}>Sous le seuil</option><option value="rupture"{% if show == "rupture" %} selected{% endif %}>En rupture</option></select></div>
+  <button class="btn btn-ghost btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-6 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Produit</th><th scope="col">Suivi</th><th scope="col">Physique</th><th scope="col">Alloué</th><th scope="col">Disponible</th><th scope="col">Seuil</th></tr></thead>
+  <tbody>{% for p, a in page.object_list %}
+    <tr><td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:stock_product' p.id %}">{{ p.title }}</a><br><span class="font-mono text-xs text-muted">{{ p.sku }}</span></td>
+    <td class="text-sm">{% if a %}{% if a.tracking == "SERIAL" %}Unité{% else %}Vrac{% endif %}{% else %}<span class="text-muted">Pas de stock initial</span>{% endif %}</td>
+    <td>{{ a.on_hand|default:0 }}</td><td>{{ a.allocated|default:0 }}</td>
+    <td><strong>{% if a %}{{ a.available }}{% else %}0{% endif %}</strong>{% if a and a.minimum_quantity and a.available <= a.minimum_quantity %} <span class="badge badge-gold">Seuil</span>{% endif %}</td>
+    <td>{{ a.minimum_quantity|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun produit.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

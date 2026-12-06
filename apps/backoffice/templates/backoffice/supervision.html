@@ -1,0 +1,104 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Supervision{% endblock %}
+{% block content %}
+<p class="kicker">Administration</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Supervision</h1>
+<p class="mt-2 max-w-3xl text-sm text-muted">État technique de la plateforme : base de données, événements différés (outbox), tâches de fond et e-mails. Les sondes externes (disponibilité, sauvegardes, certificat) sont suivies dans Coolify.</p>
+
+{% if issues %}
+<div class="mt-6 rounded-xl border border-danger/50 bg-danger/10 p-4" role="alert">
+  <p class="font-semibold text-danger">Alertes en cours</p>
+  <ul class="mt-2 space-y-1 text-sm">{% for issue in issues %}<li>{{ issue.label }} : <strong>{{ issue.count }}</strong></li>{% endfor %}</ul>
+  <p class="mt-2 text-xs text-muted">Contrôle automatique toutes les 5 minutes ; les super administrateurs sont prévenus par e-mail au plus une fois par heure pour un même constat.</p>
+</div>
+{% else %}
+<p class="mt-6 text-sm text-success" role="status">Aucune alerte d'exploitation en cours.</p>
+{% endif %}
+
+<div class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="card">
+    <p class="text-sm text-muted">Base de données</p>
+    <p class="stat mt-3 {% if checks.pending_migrations %}text-danger{% endif %}">{% if checks.pending_migrations %}{{ checks.pending_migrations }}{% else %}OK{% endif %}</p>
+    <p class="mt-2 text-xs text-muted">{% if checks.pending_migrations %}migration(s) en attente{% else %}joignable, migrations appliquées{% endif %} · cache {% if checks.cache %}OK{% else %}<span class="text-danger">indisponible</span>{% endif %}</p>
+  </div>
+  <div class="card">
+    <p class="text-sm text-muted">Outbox</p>
+    <p class="stat mt-3">{{ outbox.pending }}</p>
+    <p class="mt-2 text-xs {% if outbox.quarantined %}text-danger{% else %}text-muted{% endif %}">en attente · {{ outbox.quarantined }} en quarantaine</p>
+  </div>
+  <div class="card">
+    <p class="text-sm text-muted">Tâches (7 jours)</p>
+    <p class="stat mt-3">{{ tasks.SUCCESSFUL|default:0 }}</p>
+    <p class="mt-2 text-xs {% if tasks.FAILED %}text-danger{% else %}text-muted{% endif %}">réussies · {{ tasks.FAILED|default:0 }} en échec · {{ tasks.READY|default:0 }} en file</p>
+  </div>
+  <div class="card">
+    <p class="text-sm text-muted">E-mails</p>
+    <p class="stat mt-3">{{ emails.sent }}</p>
+    <p class="mt-2 text-xs {% if emails.failed %}text-danger{% else %}text-muted{% endif %}">envoyés · {{ emails.failed }} en échec · {{ emails.queued }} en file</p>
+  </div>
+</div>
+
+<section class="mt-12">
+  <h2 class="display text-2xl">Événements en échec ou en quarantaine</h2>
+  <div class="mt-5 overflow-x-auto">
+    <table class="data-table">
+      <thead><tr><th scope="col">Événement</th><th scope="col">Survenu</th><th scope="col">Essais</th><th scope="col">Dernière erreur</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td><code>{{ e.name }}</code><br><span class="text-xs text-muted">{{ e.id }}</span></td>
+          <td class="whitespace-nowrap">{{ e.occurred_at|date:"d/m/Y H:i" }}</td>
+          <td>{{ e.attempts }} / 8{% if e.quarantined_at %}<br><span class="badge mt-1 border-danger/60 text-danger">Quarantaine</span>{% else %}<br><span class="text-xs text-muted">prochain essai {{ e.available_at|date:"H:i" }}</span>{% endif %}</td>
+          <td class="max-w-md text-xs text-muted"><pre class="whitespace-pre-wrap">{{ e.last_error|truncatechars:400 }}</pre></td>
+          <td>{% if e.quarantined_at and perms.core.requeue_event %}
+            <form method="post" action="{% url 'backoffice:supervision_requeue' e.id %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Relancer</button></form>
+          {% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="py-8 text-center text-muted">Aucun événement en échec.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="mt-12">
+  <h2 class="display text-2xl">E-mails en échec</h2>
+  <div class="mt-5 overflow-x-auto">
+    <table class="data-table">
+      <thead><tr><th scope="col">Destinataire</th><th scope="col">Modèle</th><th scope="col">Créé</th><th scope="col">Erreur</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {% for m in failed_emails %}
+        <tr>
+          <td>{{ m.to }}</td><td><code>{{ m.template }}</code></td>
+          <td class="whitespace-nowrap">{{ m.created_at|date:"d/m/Y H:i" }}<br><span class="text-xs text-muted">{{ m.attempts }} essai(s)</span></td>
+          <td class="max-w-md text-xs text-muted">{{ m.error|truncatechars:300 }}</td>
+          <td>{% if perms.notifications.resend_email %}<form method="post" action="{% url 'backoffice:supervision_resend' m.id %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Renvoyer</button></form>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="py-8 text-center text-muted">Aucun e-mail en échec.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="mt-12 grid gap-8 xl:grid-cols-2">
+  <div>
+    <h2 class="display text-2xl">Derniers e-mails</h2>
+    <ul class="mt-5 grid gap-2 text-sm">
+      {% for m in recent_emails %}
+      <li class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2"><span>{{ m.to }} · <code class="text-xs">{{ m.template }}</code></span><span class="badge {% if m.status == 'SENT' %}badge-ok{% elif m.status == 'FAILED' %}border-danger/60 text-danger{% endif %}">{{ m.status_label }}</span></li>
+      {% empty %}<li class="text-muted">Aucun e-mail.</li>{% endfor %}
+    </ul>
+  </div>
+  <div>
+    <h2 class="display text-2xl">Tâches en échec</h2>
+    <ul class="mt-5 grid gap-2 text-sm">
+      {% for t in failed_tasks %}
+      <li class="border-b border-line pb-2"><code class="text-xs">{{ t.task_path }}</code><br><span class="text-xs text-muted">{{ t.enqueued_at|date:"d/m/Y H:i" }}</span></li>
+      {% empty %}<li class="text-muted">Aucune tâche en échec.</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

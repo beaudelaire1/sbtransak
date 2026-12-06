@@ -1,0 +1,15 @@
+{% extends "layouts/public.html" %}
+{% block title %}Promotions — {{ business.trade_name }}{% endblock %}
+{% block description %}Véhicules et pièces automobiles en promotion chez {{ business.trade_name }}.{% endblock %}
+{% block content %}
+<section class="wrap page-head">
+  <p class="kicker">Bonnes affaires</p>
+  <h1 class="display text-[clamp(2.6rem,6vw,4.6rem)]">Promotions en cours</h1>
+  <p class="mt-4 max-w-2xl text-muted">Les remises ne se cumulent pas : la plus avantageuse s'applique automatiquement au prix affiché.</p>
+</section>
+<section class="wrap pb-24">
+  {% if vehicle_tiles %}<h2 class="display mb-6 text-3xl">Véhicules</h2><div class="tile-grid mb-16">{% for tile in vehicle_tiles %}{% include "storefront/components/vehicle_tile.html" %}{% endfor %}</div>{% endif %}
+  {% if part_tiles %}<h2 class="display mb-6 text-3xl">Pièces</h2><div class="tile-grid lg:grid-cols-4">{% for tile in part_tiles %}{% include "storefront/components/part_tile.html" %}{% endfor %}</div>{% endif %}
+  {% if not vehicle_tiles and not part_tiles %}<div class="card text-center"><p class="display text-2xl">Aucune promotion en ce moment.</p><p class="mt-2 text-muted">Revenez bientôt, ou parcourez le catalogue.</p><div class="mt-6 flex flex-wrap justify-center gap-3"><a class="btn" href="{% url 'storefront:vehicles' %}">Véhicules</a><a class="btn btn-ghost" href="{% url 'storefront:parts' %}">Pièces</a></div></div>{% endif %}
+</section>
+{% endblock %}

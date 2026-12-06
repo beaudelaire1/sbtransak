@@ -1,0 +1,10 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{% if promotion %}{{ promotion.name }}{% else %}Nouvelle promotion{% endif %}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:catalogue' %}#promotions">Promotions</a></p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">{% if promotion %}{{ promotion.name }}{% else %}Nouvelle promotion{% endif %}</h1>
+<form class="card mt-6 grid gap-5 md:grid-cols-2" method="post" novalidate>{% csrf_token %}
+  {% include "backoffice/components/fields.html" %}
+  <div class="md:col-span-2"><button class="btn" type="submit">Enregistrer</button></div>
+</form>
+{% endblock %}

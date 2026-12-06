@@ -1,0 +1,54 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Utilisateurs et rôles{% endblock %}
+{% block content %}
+<p class="kicker">Administration</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Utilisateurs et rôles</h1>
+<p class="mt-2 max-w-3xl text-sm text-muted">Collaborateurs ayant accès à la gestion. La double authentification est exigée de chacun avant tout accès. Un compte n'est jamais supprimé : il est désactivé, ce qui ferme immédiatement ses sessions.</p>
+
+<div class="mt-8 overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th scope="col">Collaborateur</th><th scope="col">Matricule</th><th scope="col">Rôles</th><th scope="col">2FA</th><th scope="col">Dernière connexion</th><th scope="col">État</th></tr></thead>
+    <tbody>
+      {% for m in staff %}
+      <tr>
+        <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:staff_detail' m.id %}">{{ m.full_name }}</a><br><span class="text-xs text-muted">{{ m.email }}</span></td>
+        <td>{{ m.employee_reference }}{% if m.department %}<br><span class="text-xs text-muted">{{ m.department }}</span>{% endif %}</td>
+        <td class="text-sm">{{ m.role_labels|join:", "|default:"—" }}</td>
+        <td>{% if m.has_mfa %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-gold">À activer</span>{% endif %}</td>
+        <td class="whitespace-nowrap text-sm">{{ m.last_login|date:"d/m/Y H:i"|default:"Jamais" }}</td>
+        <td>{% if m.is_active %}<span class="badge badge-ok">Actif</span>{% else %}<span class="badge">Désactivé</span>{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="py-10 text-center text-muted">Aucun collaborateur.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can_manage %}
+<section class="mt-14">
+  <h2 class="display text-2xl">Inviter un collaborateur</h2>
+  <p class="mt-2 text-sm text-muted">Il reçoit un e-mail pour choisir son mot de passe, puis active sa double authentification à la première connexion.</p>
+{% partialdef invite-form inline %}
+  <form id="invite-form" class="card mt-6 grid gap-5 md:grid-cols-2" method="post" action="{% url 'backoffice:staff_invite' %}"
+        hx-post="{% url 'backoffice:staff_invite' %}" hx-target="#invite-form" hx-swap="outerHTML">
+    {% csrf_token %}
+    {% if invite_form.non_field_errors %}<p class="error md:col-span-2" role="alert">{{ invite_form.non_field_errors|join:" " }}</p>{% endif %}
+    {% include "components/field.html" with field=invite_form.first_name %}
+    {% include "components/field.html" with field=invite_form.last_name %}
+    {% include "components/field.html" with field=invite_form.email %}
+    {% include "components/field.html" with field=invite_form.employee_reference %}
+    {% include "components/field.html" with field=invite_form.department %}
+    <fieldset class="field md:col-span-2{% if invite_form.roles.errors %} has-error{% endif %}">
+      <legend class="mb-2 text-sm font-semibold">Rôles</legend>
+      <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {% for choice in invite_form.roles %}<label class="choice">{{ choice.tag }} <span>{{ choice.choice_label }}</span></label>{% endfor %}
+      </div>
+      {% for error in invite_form.roles.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    </fieldset>
+    <button class="btn justify-self-start md:col-span-2" type="submit">Envoyer l'invitation <span class="htmx-indicator" aria-hidden="true">…</span></button>
+  </form>
+{% endpartialdef %}
+</section>
+{% endif %}
+{% endblock %}

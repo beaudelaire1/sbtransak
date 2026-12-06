@@ -1,0 +1,9 @@
+{% autoescape off %}Alerte d'exploitation — {{ business.trade_name }}
+
+L'événement {{ event_name }} ({{ event_id }}) a échoué après 8 essais et est en quarantaine.
+Ses effets ne sont pas produits tant qu'il n'est pas relancé.
+
+{{ error }}
+
+Supervision : {{ site_url }}/gestion/supervision/
+{% endautoescape %}

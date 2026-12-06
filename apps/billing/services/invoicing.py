@@ -1,0 +1,502 @@
+"""Factures, factures d'acompte et avoirs (SPEC §5.12, §7.7, §8.6, §9.1).
+
+Les quantités facturables d'une ligne de commande : remises − retournées − facturées nettes des avoirs −
+déjà en brouillon. Une facture partielle prend la part proportionnelle de la ligne ; la dernière part prend
+le reste exact, pour que la somme des factures égale la commande au centime.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+from uuid import UUID
+
+from django.db import connection
+from django.db.models import Q, Sum
+
+from apps.billing.domain.states import InvoiceStatus
+from apps.billing.events import InvoiceIssued
+from apps.billing.models import Invoice, InvoiceLine
+from apps.core import api as core
+from apps.core import time
+from apps.core.errors import BusinessRuleViolation, GateNotDecided
+from apps.core.money import round_cents
+from apps.core.sequences import next_number
+from apps.core.usecase import UseCaseContext, use_case
+from apps.parties import api as parties
+from apps.sales import api as sales
+
+ZERO = Decimal("0.00")
+LIVE = ("DRAFT", "ISSUED")
+
+
+def lock_order(order_id: UUID) -> None:
+    """Sérialise la facturation d'une commande (verrou consultatif de transaction)."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"billing.order:{order_id}"])
+
+
+def _line_sums(order_id: UUID, statuses=LIVE) -> dict[UUID, dict[str, Decimal | int]]:
+    """Par ligne de commande : quantités et montants facturés, avoirs déduits."""
+    out: dict[UUID, dict] = {}
+    rows = (
+        InvoiceLine.objects.filter(
+            invoice__order_id=order_id, invoice__status__in=statuses, order_line__isnull=False
+        )
+        .values("order_line_id", "invoice__kind")
+        .annotate(q=Sum("quantity"), n=Sum("line_net"), t=Sum("line_tax"))
+    )
+    for r in rows:
+        sign = -1 if r["invoice__kind"] == Invoice.Kind.CREDIT_NOTE else 1
+        d = out.setdefault(r["order_line_id"], {"qty": 0, "net": ZERO, "tax": ZERO})
+        d["qty"] += sign * r["q"]
+        d["net"] += sign * r["n"]
+        d["tax"] += sign * r["t"]
+    return out
+
+
+def invoiced_quantities(order_id: UUID) -> dict[UUID, int]:
+    return {k: v["qty"] for k, v in _line_sums(order_id, statuses=("ISSUED",)).items()}
+
+
+def invoiceable(order) -> dict[UUID, int]:
+    engaged = _line_sums(order.id)
+    return {
+        line.id: max(line.delivered - line.returned - engaged.get(line.id, {}).get("qty", 0), 0)
+        for line in order.lines
+    }
+
+
+def _part(line, qty: int, done: dict) -> tuple[Decimal, Decimal]:
+    """Montants (net, taxe) de `qty` unités de la ligne de commande."""
+    if done.get("qty", 0) + qty >= line.quantity:
+        return line.net - done.get("net", ZERO), line.tax - done.get("tax", ZERO)
+    return round_cents(line.net * qty / line.quantity), round_cents(line.tax * qty / line.quantity)
+
+
+def _refresh_totals(invoice: Invoice) -> None:
+    lines = list(invoice.lines.all())
+    invoice.subtotal = sum((round_cents(x.unit_price * x.quantity) for x in lines), ZERO)
+    invoice.discount_total = sum((x.discount_amount for x in lines), ZERO)
+    invoice.tax_total = sum((x.line_tax for x in lines), ZERO)
+    invoice.total = sum((x.line_total for x in lines), ZERO)
+    invoice.save(update_fields=["subtotal", "discount_total", "tax_total", "total", "updated_at"])
+
+
+@use_case(permission="billing.prepare_invoice", audit="billing.invoice.prepare")
+def prepare_invoice(
+    ctx: UseCaseContext, *, order_id: UUID, quantities: dict[UUID, int] | None = None
+) -> Invoice:
+    """BIL-01 : facture sur tout ou partie des lignes remises."""
+    lock_order(order_id)
+    order = sales.order(order_id)
+    if order.status not in ("CONFIRMED", "COMPLETED"):
+        raise BusinessRuleViolation("order_status", "Seule une commande confirmée se facture.")
+    available = invoiceable(order)
+    wanted = quantities if quantities is not None else available
+    wanted = {k: v for k, v in wanted.items() if v and v > 0}
+    if not wanted:
+        raise BusinessRuleViolation("nothing_to_invoice", "Aucune quantité remise à facturer.")
+    done = _line_sums(order_id)
+    invoice = Invoice.objects.create(
+        kind=Invoice.Kind.INVOICE, order_id=order_id, customer_id=order.customer_id, created_by=ctx.actor
+    )
+    for position, line in enumerate(order.lines):
+        qty = wanted.get(line.id, 0)
+        if not qty:
+            continue
+        if qty > available.get(line.id, 0):
+            raise BusinessRuleViolation(
+                "over_invoice", f"« {line.description} » : {available.get(line.id, 0)} au plus à facturer."
+            )
+        net, tax = _part(line, qty, done.get(line.id, {}))
+        discount = round_cents(line.discount_amount * qty / line.quantity)
+        InvoiceLine.objects.create(
+            invoice=invoice,
+            order_line_id=line.id,
+            description_snapshot=line.description,
+            sku_snapshot=line.sku,
+            quantity=qty,
+            unit_price=line.unit_price,
+            discount_amount=discount,
+            tax_rate=line.tax_rate,
+            line_net=net,
+            line_tax=tax,
+            line_total=net + tax,
+            position=position,
+        )
+    _refresh_totals(invoice)
+    return invoice
+
+
+def deposits_balance(order_id: UUID) -> Decimal:
+    """Acomptes facturés (émis), nets de leurs avoirs."""
+    deposits = Invoice.objects.filter(order_id=order_id, kind="DEPOSIT", status="ISSUED").aggregate(
+        s=Sum("total")
+    )["s"]
+    credited = Invoice.objects.filter(
+        order_id=order_id, kind="CREDIT_NOTE", status="ISSUED", credited_invoice__kind="DEPOSIT"
+    ).aggregate(s=Sum("total"))["s"]
+    return (deposits or ZERO) - (credited or ZERO)
+
+
+@use_case(permission="billing.prepare_invoice", audit="billing.deposit.prepare")
+def prepare_deposit(ctx: UseCaseContext, *, order_id: UUID, amount: Decimal, label: str = "") -> Invoice:
+    """BIL-05 : un acompte encaissé donne lieu à une facture d'acompte, déduite de la facture finale."""
+    lock_order(order_id)
+    order = sales.order(order_id)
+    if order.status != "CONFIRMED":
+        raise BusinessRuleViolation("order_status", "Un acompte porte sur une commande confirmée.")
+    amount = round_cents(amount)
+    if amount <= 0:
+        raise BusinessRuleViolation("amount", "Montant d'acompte invalide.", field="amount")
+    open_deposits = (
+        Invoice.objects.filter(order_id=order_id, kind="DEPOSIT", status__in=LIVE).aggregate(s=Sum("total"))[
+            "s"
+        ]
+        or ZERO
+    )
+    invoiced = (
+        Invoice.objects.filter(order_id=order_id, kind="INVOICE", status__in=LIVE).aggregate(s=Sum("total"))[
+            "s"
+        ]
+        or ZERO
+    )
+    ceiling = order.total - open_deposits - invoiced
+    if amount > ceiling:
+        raise BusinessRuleViolation(
+            "amount", f"L'acompte dépasse le reste à facturer ({ceiling} €).", field="amount"
+        )
+    rate = (
+        order.lines[0].tax_rate
+        if order.lines and len({x.tax_rate for x in order.lines}) == 1
+        else Decimal("0")
+    )
+    net = round_cents(amount * 100 / (100 + rate))
+    invoice = Invoice.objects.create(
+        kind=Invoice.Kind.DEPOSIT, order_id=order_id, customer_id=order.customer_id, created_by=ctx.actor
+    )
+    InvoiceLine.objects.create(
+        invoice=invoice,
+        description_snapshot=(label.strip() or f"Acompte sur la commande {order.number}")[:300],
+        quantity=1,
+        unit_price=net,
+        tax_rate=rate,
+        line_net=net,
+        line_tax=amount - net,
+        line_total=amount,
+    )
+    _refresh_totals(invoice)
+    return invoice
+
+
+def credited_quantities(invoice: Invoice) -> dict[UUID, tuple[int, Decimal, Decimal]]:
+    rows = (
+        InvoiceLine.objects.filter(
+            credited_line__invoice=invoice, invoice__kind="CREDIT_NOTE", invoice__status__in=LIVE
+        )
+        .values("credited_line_id")
+        .annotate(q=Sum("quantity"), n=Sum("line_net"), t=Sum("line_tax"))
+    )
+    return {r["credited_line_id"]: (r["q"], r["n"], r["t"]) for r in rows}
+
+
+def creditable_total(invoice: Invoice) -> Decimal:
+    credited = Invoice.objects.filter(credited_invoice=invoice, status__in=LIVE).aggregate(s=Sum("total"))[
+        "s"
+    ]
+    return invoice.total - (credited or ZERO)
+
+
+@use_case(permission="billing.prepare_invoice", audit="billing.credit_note.prepare")
+def prepare_credit_note(
+    ctx: UseCaseContext,
+    *,
+    invoice_id: UUID,
+    reason: str,
+    quantities: dict[UUID, int] | None = None,
+    source_return_id: UUID | None = None,
+) -> Invoice:
+    """BIL-04, BR-52 : avoir total ou partiel, plafonné au montant restant à créditer."""
+    if not reason.strip():
+        raise BusinessRuleViolation("reason", "Indiquez le motif de l'avoir.", field="reason")
+    return _draft_credit_note(
+        ctx, invoice_id=invoice_id, reason=reason, quantities=quantities, source_return_id=source_return_id
+    )
+
+
+def _draft_credit_note(
+    ctx: UseCaseContext,
+    *,
+    invoice_id: UUID,
+    reason: str,
+    quantities: dict[UUID, int] | None,
+    source_return_id: UUID | None,
+) -> Invoice:
+    original = Invoice.objects.get(pk=invoice_id)
+    lock_order(original.order_id)
+    original = Invoice.objects.select_for_update().get(pk=invoice_id)
+    if original.status != InvoiceStatus.ISSUED or original.kind == Invoice.Kind.CREDIT_NOTE:
+        raise BusinessRuleViolation(
+            "not_creditable", "Seule une facture émise peut faire l'objet d'un avoir."
+        )
+    done = credited_quantities(original)
+    lines = list(original.lines.all())
+    wanted = (
+        quantities
+        if quantities is not None
+        else {x.pk: x.quantity - done.get(x.pk, (0, 0, 0))[0] for x in lines}
+    )
+    wanted = {k: v for k, v in wanted.items() if v and v > 0}
+    if not wanted:
+        raise BusinessRuleViolation("nothing_to_credit", "Rien à créditer sur cette facture.")
+    note = Invoice.objects.create(
+        kind=Invoice.Kind.CREDIT_NOTE,
+        order_id=original.order_id,
+        customer_id=original.customer_id,
+        credited_invoice=original,
+        reason=reason.strip()[:300],
+        source_return_id=source_return_id,
+        created_by=ctx.actor,
+    )
+    for position, line in enumerate(lines):
+        qty = wanted.get(line.pk, 0)
+        if not qty:
+            continue
+        q_done, n_done, t_done = done.get(line.pk, (0, ZERO, ZERO))
+        if qty > line.quantity - q_done:
+            raise BusinessRuleViolation(
+                "over_credit",
+                f"« {line.description_snapshot} » : {line.quantity - q_done} au plus à créditer.",
+            )
+        if q_done + qty >= line.quantity:
+            net, tax = line.line_net - n_done, line.line_tax - t_done
+        else:
+            net, tax = (
+                round_cents(line.line_net * qty / line.quantity),
+                round_cents(line.line_tax * qty / line.quantity),
+            )
+        InvoiceLine.objects.create(
+            invoice=note,
+            order_line_id=line.order_line_id,
+            credited_line=line,
+            description_snapshot=line.description_snapshot,
+            sku_snapshot=line.sku_snapshot,
+            quantity=qty,
+            unit_price=line.unit_price,
+            discount_amount=round_cents(line.discount_amount * qty / line.quantity),
+            tax_rate=line.tax_rate,
+            line_net=net,
+            line_tax=tax,
+            line_total=net + tax,
+            position=position,
+        )
+    _refresh_totals(note)
+    if note.total > creditable_total(original) + note.total:
+        raise BusinessRuleViolation("over_credit", "L'avoir dépasse le montant restant à créditer (BR-52).")
+    return note
+
+
+@use_case(public=True, audit="billing.credit_note.from_return")
+def draft_credit_notes_for_return(
+    ctx: UseCaseContext, *, return_id: UUID, return_number: str = ""
+) -> list[Invoice]:
+    """SAL-15 : retour reçu → avoir(s) en brouillon sur les factures émises des lignes retournées.
+
+    Appelé uniquement par l'abonnement à `sales.return_received.v1` (contexte système). Les quantités
+    déjà créditées sont déduites ; ce qui n'a pas été facturé n'appelle pas d'avoir. L'émission reste
+    une décision humaine (`billing.issue_invoice`).
+    """
+    if Invoice.objects.filter(source_return_id=return_id).exists():
+        return []
+    remaining = dict(sales.return_lines(return_id))
+    if not remaining:
+        return []
+    order_id = sales.return_order_id(return_id)
+    lock_order(order_id)
+    notes = []
+    candidates = (
+        Invoice.objects.filter(order_id=order_id, kind="INVOICE", status="ISSUED")
+        .prefetch_related("lines")
+        .order_by("-issued_at")
+    )
+    for invoice in candidates:
+        done = credited_quantities(invoice)
+        wanted: dict[UUID, int] = {}
+        for line in invoice.lines.all():
+            need = remaining.get(line.order_line_id, 0)
+            free = line.quantity - done.get(line.pk, (0, 0, 0))[0]
+            take = min(need, free)
+            if take > 0:
+                wanted[line.pk] = take
+                remaining[line.order_line_id] = need - take
+        if wanted:
+            notes.append(
+                _draft_credit_note(
+                    ctx,
+                    invoice_id=invoice.pk,
+                    reason=f"Retour client {return_number}".strip(),
+                    quantities=wanted,
+                    source_return_id=return_id,
+                )
+            )
+        if not any(remaining.values()):
+            break
+    return notes
+
+
+def _prefix(kind: str) -> str:
+    s = core.sales_settings()
+    return {"INVOICE": s.invoice_prefix, "DEPOSIT": s.deposit_prefix, "CREDIT_NOTE": s.credit_note_prefix}[
+        kind
+    ]
+
+
+def issuance_problems() -> list[str]:
+    """Préalables à l'émission (§7.7, BIL-12) : D-11 et D-12 tranchées, préfixes et vendeur renseignés."""
+    problems = []
+    for code, label in (("D-11", "fiscalité"), ("D-12", "facturation et caisse")):
+        if not core.is_gate_decided(code):
+            problems.append(f"Décision {code} ({label}) à trancher dans les paramètres.")
+    s = core.sales_settings()
+    if not (s.invoice_prefix and s.deposit_prefix and s.credit_note_prefix):
+        problems.append("Préfixes de numérotation (factures, acomptes, avoirs) à saisir dans les paramètres.")
+    seller = core.seller_identity()
+    if not (seller["legal_name"] and seller["siret"] and seller["address"]):
+        problems.append("Raison sociale, SIRET et adresse de l'entreprise à compléter dans les paramètres.")
+    return problems
+
+
+def _mentions(invoice: Invoice, customer: dict) -> str:
+    s = core.sales_settings()
+    parts = [s.payment_terms]
+    if invoice.tax_total == 0:
+        parts.append(s.tax_exemption_text)
+    if customer.get("kind") == "ORGANIZATION":
+        parts.append(s.late_penalty_text)
+    elif invoice.kind == Invoice.Kind.INVOICE:
+        parts.append(s.legal_guarantee_text)
+    return "\n".join(p for p in parts if p)
+
+
+@use_case(permission="billing.issue_invoice", audit="billing.invoice.issue")
+def issue_invoice(ctx: UseCaseContext, *, invoice_id: UUID) -> Invoice:
+    """BIL-02 : numéro continu, gel, PDF et empreinte SHA-256, en une seule transaction."""
+    from apps.billing.services.payments import allocate_order
+    from apps.core.files import CleanFile, store_file
+    from apps.core.pdf import render_pdf
+
+    problems = issuance_problems()
+    if problems:
+        raise (
+            GateNotDecided("D-12")
+            if not core.is_gate_decided("D-12")
+            else BusinessRuleViolation("issuance_blocked", " ".join(problems))
+        )
+    invoice = Invoice.objects.get(pk=invoice_id)
+    lock_order(invoice.order_id)
+    invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise BusinessRuleViolation("invoice_issued", "Cette facture n'est plus un brouillon.")
+    lines = list(invoice.lines.all())
+    if not lines:
+        raise BusinessRuleViolation("invoice_empty", "Facture sans ligne.")
+    if (
+        invoice.kind == Invoice.Kind.CREDIT_NOTE
+        and invoice.total > creditable_total(invoice.credited_invoice) + invoice.total
+    ):
+        raise BusinessRuleViolation("over_credit", "L'avoir dépasse le montant restant à créditer (BR-52).")
+    if invoice.kind == Invoice.Kind.INVOICE:
+        already = (
+            Invoice.objects.filter(order_id=invoice.order_id, kind="INVOICE", status="ISSUED").aggregate(
+                s=Sum("deducted_deposits")
+            )["s"]
+            or ZERO
+        )
+        invoice.deducted_deposits = max(
+            min(deposits_balance(invoice.order_id) - already, invoice.total), ZERO
+        )
+    today = time.business_date()
+    year = today.year
+    invoice.number = f"{_prefix(invoice.kind)}-{year}-{next_number(f'invoice.{invoice.kind}', str(year)):05d}"
+    invoice.issue_date = today
+    invoice.due_date = today + timedelta(days=core.sales_settings().payment_due_days)
+    invoice.seller_snapshot = core.seller_identity()
+    invoice.customer_snapshot = parties.snapshot(invoice.customer_id)
+    invoice.legal_mentions = _mentions(invoice, invoice.customer_snapshot)
+    order = sales.order(invoice.order_id)
+    pdf = render_pdf(
+        "billing/pdf/invoice.html",
+        {
+            "invoice": invoice,
+            "lines": lines,
+            "order": order,
+            "due": invoice.total - invoice.deducted_deposits,
+            "business": core.business_info(),
+            "settings": core.sales_settings(),
+        },
+    )
+    stored = store_file(
+        CleanFile(content=pdf.content, mime_type="application/pdf", sha256=pdf.sha256),
+        bucket="private",
+        owner_module="billing",
+        original_name=f"{invoice.number}.pdf",
+        prefix="invoices",
+    )
+    invoice.pdf, invoice.pdf_sha256 = stored, pdf.sha256
+    invoice.issued_at, invoice.issued_by = time.now(), ctx.actor
+    invoice.save(
+        update_fields=[
+            "number", "issue_date", "due_date", "seller_snapshot", "customer_snapshot", "legal_mentions",
+            "deducted_deposits", "pdf", "pdf_sha256", "issued_at", "issued_by", "updated_at",
+        ]
+    )  # fmt: skip
+    invoice.transition_to(InvoiceStatus.ISSUED, ctx=ctx)
+    ctx.emit(
+        InvoiceIssued(
+            invoice_id=invoice.pk, number=invoice.number, kind=invoice.kind, order_id=invoice.order_id
+        )
+    )
+    allocate_order(invoice.order_id)
+    sales.refresh_completion(ctx, invoice.order_id)
+    return invoice
+
+
+@use_case(permission="billing.prepare_invoice", audit="billing.invoice.discard")
+def discard_invoice(ctx: UseCaseContext, *, invoice_id: UUID, reason: str = "") -> Invoice:
+    invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+    invoice.transition_to(InvoiceStatus.DISCARDED, ctx=ctx, reason=reason.strip()[:300])
+    return invoice
+
+
+def cancellation_problems(order_id: UUID) -> list[str]:
+    """SAL-12 : avant d'annuler une commande, solde remboursé et factures annulées par avoir."""
+    from apps.billing.services.payments import net_paid
+
+    problems = []
+    paid = net_paid(order_id)
+    if paid:
+        problems.append(f"Remboursez d'abord les {paid} € encaissés.")
+    for inv in Invoice.objects.filter(order_id=order_id, status="ISSUED").exclude(kind="CREDIT_NOTE"):
+        if creditable_total(inv) > 0:
+            problems.append(f"Émettez un avoir pour {inv.number}.")
+    drafts = Invoice.objects.filter(order_id=order_id, status="DRAFT").count()
+    if drafts:
+        problems.append("Abandonnez les factures en brouillon.")
+    return problems
+
+
+def outstanding(invoice: Invoice) -> Decimal:
+    """Reste dû d'une facture : total − acomptes déduits − avoirs émis − règlements affectés."""
+    if invoice.kind == Invoice.Kind.CREDIT_NOTE:
+        return ZERO
+    credited = (
+        Invoice.objects.filter(credited_invoice=invoice, status="ISSUED").aggregate(s=Sum("total"))["s"]
+        or ZERO
+    )
+    allocated = invoice.allocations.aggregate(s=Sum("amount"))["s"] or ZERO
+    return invoice.total - invoice.deducted_deposits - credited - allocated
+
+
+def issued_for_order(order_id: UUID):
+    return Invoice.objects.filter(order_id=order_id, status="ISSUED").filter(~Q(kind="CREDIT_NOTE"))

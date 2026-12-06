@@ -1,0 +1,32 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Réceptions{% endblock %}
+{% block content %}
+<p class="kicker">Achats</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Réceptions</h1>
+{% include "backoffice/components/tabs.html" %}
+{% if perms.procurement.post_receipt %}
+<form class="card mt-6 grid gap-3 md:grid-cols-3" method="post" action="{% url 'backoffice:receipt_create' %}">{% csrf_token %}
+  <h2 class="text-lg font-bold md:col-span-3">Réception hors commande</h2>
+  {% include "backoffice/components/fields.html" with form=new_form %}
+  <div class="self-end"><button class="btn btn-sm" type="submit">Préparer la réception</button></div>
+  <p class="text-xs text-muted md:col-span-3">Pour une livraison attendue, partez plutôt de la commande : le reste à recevoir est prérempli.</p>
+</form>
+{% endif %}
+<form class="mt-6 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Numéro</th><th scope="col">Fournisseur ou vendeur</th><th scope="col">Reçue le</th><th scope="col">Commande</th><th scope="col">Origine</th><th scope="col">Statut</th></tr></thead>
+  <tbody>{% for r in page.object_list %}<tr>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:receipt' r.id %}">{{ r.number|default:"Brouillon" }}</a></td>
+    <td>{{ r.seller_name }}</td>
+    <td class="whitespace-nowrap text-sm">{{ r.received_at|date:"d/m/Y" }}</td>
+    <td class="text-sm">{% if r.purchase_order_id %}<a class="hover:text-gold" href="{% url 'backoffice:purchase_order' r.purchase_order_id %}">{{ r.purchase_order_number }}</a>{% else %}—{% endif %}</td>
+    <td class="text-sm">{% if r.is_direct_purchase %}Achat direct{% else %}Fournisseur{% endif %}</td>
+    <td><span class="badge{% if r.status == 'POSTED' %} badge-ok{% else %} badge-gold{% endif %}">{{ r.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucune réception.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

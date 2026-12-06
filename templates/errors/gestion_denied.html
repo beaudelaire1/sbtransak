@@ -1,0 +1,14 @@
+{% extends "layouts/public.html" %}
+{% block title %}Accès à la gestion refusé — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="section grid min-h-[70vh] place-items-center pt-40 text-center">
+  <div class="wrap max-w-xl">
+    <p class="display text-[clamp(5rem,18vw,12rem)] text-gold">403</p>
+    <h1 class="display mt-2 text-4xl">Espace réservé aux collaborateurs</h1>
+    <p class="mx-auto mt-4 text-muted">Le compte <strong class="break-all">{{ request.user.email }}</strong> n'a pas de profil collaborateur actif{% if inactive_profile %} : il a été désactivé{% endif %}. La gestion exige un profil actif, au moins un rôle et la double authentification.</p>
+    <p class="mx-auto mt-3 text-sm text-muted">Demandez à un super administrateur de l'activer dans Gestion › Collaborateurs.</p>
+    {% if debug_hint %}<p class="mx-auto mt-3 text-xs text-muted">En développement : <code class="break-all">python manage.py create_staff {{ request.user.email }} --role SUPER_ADMIN --ref SA-001</code></p>{% endif %}
+    <div class="mt-8 flex flex-wrap justify-center gap-3"><a class="btn" href="/">Retour à l'accueil</a><a class="btn btn-ghost" href="{% url 'account_logout' %}">Changer de compte</a></div>
+  </div>
+</section>
+{% endblock %}
