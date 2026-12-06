@@ -1,0 +1,9 @@
+{% autoescape off %}Alerte d'exploitation — {{ business.trade_name }}
+
+Le contrôle automatique de la plateforme a relevé :
+{% for issue in issues %}- {{ issue.label }} : {{ issue.count }}
+{% endfor %}
+Pas d'autre alerte pour ce même constat avant une heure.
+
+Supervision : {{ site_url }}/gestion/supervision/
+{% endautoescape %}

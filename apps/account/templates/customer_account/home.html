@@ -1,0 +1,35 @@
+{% extends "layouts/account.html" %}
+{% block title %}Mon compte — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display text-[clamp(2.4rem,5vw,4rem)] break-words">Bonjour{% if greeting_name %} {{ greeting_name }}{% endif %}.</h1>
+<p class="mt-3 text-sm text-muted">Connecté avec <span class="break-all text-cream">{{ user.email }}</span>{% if not greeting_name and customer_id %} · <a class="text-gold underline underline-offset-4" href="{% url 'account:profile' %}">Indiquer mon nom</a>{% endif %}</p>
+{% if customer_id %}
+<div class="mt-10 grid gap-5 sm:grid-cols-3">
+  <a class="card block !p-6 hover:border-gold/50" href="{% url 'account:orders' %}"><p class="text-sm text-muted">Commandes en cours</p><p class="display mt-1 text-4xl">{{ open_orders }}</p></a>
+  <a class="card block !p-6 hover:border-gold/50" href="{% url 'account:quotes' %}"><p class="text-sm text-muted">Devis à étudier</p><p class="display mt-1 text-4xl">{{ quotes_to_answer }}</p></a>
+  <a class="card block !p-6 hover:border-gold/50" href="{% url 'account:favorites' %}"><p class="text-sm text-muted">Favoris</p><p class="display mt-1 text-4xl">{{ favorites }}</p></a>
+</div>
+<h2 class="display mt-12 mb-4 text-2xl">Dernières commandes</h2>
+{% include "customer_account/_orders_table.html" with items=orders %}
+{% else %}
+<p class="mt-4 max-w-xl text-muted">{% if is_staff_member %}Compte collaborateur : les commandes clients se traitent dans la gestion.{% else %}Confirmez votre adresse e-mail pour retrouver vos devis, commandes et factures.{% endif %}</p>
+{% endif %}
+<div class="mt-10 grid gap-5 md:grid-cols-2">
+  <a class="card block hover:border-gold/50" href="{% url 'storefront:contact' %}">
+    <p class="display text-2xl">Une demande ?</p>
+    <p class="mt-2 text-muted">Véhicule, pièce, transport : écrivez-nous.</p>
+  </a>
+  {% if is_staff_member %}
+  <a class="card block border-gold/40 hover:border-gold" href="/gestion/">
+    <p class="display text-2xl text-gold">Gestion</p>
+    <p class="mt-2 text-muted">Accès réservé aux collaborateurs, double authentification exigée.</p>
+  </a>
+  {% else %}
+  <a class="card block hover:border-gold/50" href="{% url 'storefront:parts' %}">
+    <p class="display text-2xl">Pièces en stock</p>
+    <p class="mt-2 text-muted">Commandez en ligne, retirez en agence.</p>
+  </a>
+  {% endif %}
+</div>
+{% endblock %}

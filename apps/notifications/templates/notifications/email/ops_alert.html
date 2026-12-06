@@ -1,0 +1,15 @@
+{% extends "emails/base.html" %}
+{% block title %}Alerte d'exploitation{% endblock %}
+{% block preheader %}{{ summary }}{% endblock %}
+{% block kicker_row %}<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#E0574F;font-weight:700;">Alerte d'exploitation</p>{% endblock %}
+{% block heading %}Une anomalie demande votre attention{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Le contrôle automatique de la plateforme a relevé les points suivants. Tant qu'ils ne sont pas résolus, certains e-mails et notifications peuvent ne pas partir.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px 0;background-color:#17191D;border-radius:10px;">
+{% for issue in issues %}<tr><td style="padding:10px 16px;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;color:#F3F1EC;">{{ issue.label }}</td><td align="right" style="padding:10px 16px;font-family:'Space Grotesk',Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:#E0574F;">{{ issue.count }}</td></tr>{% endfor %}
+</table>
+<p style="margin:0 0 12px 0;font-size:14px;color:#8D8A84;">Vous ne recevrez pas d'autre alerte pour ce même constat avant une heure.</p>
+{% endblock %}
+{% block cta_row %}{% with cta_url=site_url|add:"/gestion/supervision/" cta_label="Ouvrir la supervision" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block signature %}{% endblock %}
+{% block footer_note %}Alerte automatique envoyée aux super administrateurs.{% endblock %}

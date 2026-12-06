@@ -1,0 +1,29 @@
+{% extends "layouts/public.html" %}
+{% block body_class %}page-account{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <div class="wrap grid gap-10 lg:grid-cols-[220px_1fr]">
+    <nav class="account-nav" aria-label="Espace client">
+      {% with p=request.path %}
+      {% url 'account:home' as u %}<a href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Tableau de bord</a>
+      {% url 'account:orders' as u %}<a href="{{ u }}" {% if u in p %}aria-current="page"{% endif %}>Commandes</a>
+      {% url 'account:quotes' as u %}<a href="{{ u }}" {% if u in p %}aria-current="page"{% endif %}>Devis</a>
+      {% url 'account:invoices' as u %}<a href="{{ u }}" {% if u in p %}aria-current="page"{% endif %}>Factures et règlements</a>
+      {% url 'account:requests' as u %}<a href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Demandes</a>
+      {% url 'account:favorites' as u %}<a href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Favoris</a>
+      {% url 'storefront:cart' as u %}<a href="{{ u }}">Panier{% if cart_count %} <span class="badge badge-gold">{{ cart_count }}</span>{% endif %}</a>
+      <p class="account-nav-title">Mon compte</p>
+      {% url 'account:profile' as u %}<a href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Profil et alertes</a>
+      {% url 'account:addresses' as u %}<a href="{{ u }}" {% if u in p %}aria-current="page"{% endif %}>Adresses</a>
+      {% url 'account:notifications' as u %}<a class="flex items-center justify-between" href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Notifications{% if unread_notifications %} <span class="badge badge-gold">{{ unread_notifications }}</span>{% endif %}</a>
+      {% url 'account:security' as u %}<a href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Sécurité</a>
+      {% url 'account:data' as u %}<a href="{{ u }}" {% if p == u %}aria-current="page"{% endif %}>Mes données</a>
+      {% endwith %}
+      <form method="post" action="{% url 'account_logout' %}" class="mt-4">{% csrf_token %}
+        <button class="btn btn-ghost btn-sm" type="submit">Se déconnecter</button>
+      </form>
+    </nav>
+    <div class="min-w-0">{% block account_content %}{% endblock %}</div>
+  </div>
+</section>
+{% endblock %}

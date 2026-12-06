@@ -1,0 +1,67 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{{ member.full_name }}{% endblock %}
+{% block content %}
+<a class="text-sm text-muted hover:text-gold" href="{% url 'backoffice:staff' %}">← Utilisateurs et rôles</a>
+<div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="display text-[clamp(2rem,4vw,3rem)]">{{ member.full_name }}</h1>
+    <p class="mt-1 text-sm text-muted">{{ member.email }} · {{ member.employee_reference }}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {% if member.has_mfa %}<span class="badge badge-ok">2FA active</span>{% else %}<span class="badge badge-gold">2FA à activer</span>{% endif %}
+    {% if member.is_active %}<span class="badge badge-ok">Actif</span>{% else %}<span class="badge">Désactivé</span>{% endif %}
+  </div>
+</div>
+
+<div class="mt-10 grid gap-8 xl:grid-cols-[1.2fr_1fr]">
+  <section class="card">
+    <h2 class="display text-xl">Rôles et service</h2>
+    {% if can_manage %}
+    <form class="mt-5 grid gap-5" method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<p class="error" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+      {% include "components/field.html" with field=form.department %}
+      <fieldset class="field{% if form.roles.errors %} has-error{% endif %}">
+        <legend class="mb-2 text-sm font-semibold">Rôles</legend>
+        <div class="grid gap-2 sm:grid-cols-2">
+          {% for choice in form.roles %}<label class="choice">{{ choice.tag }} <span>{{ choice.choice_label }}</span></label>{% endfor %}
+        </div>
+        {% for error in form.roles.errors %}<p class="error">{{ error }}</p>{% endfor %}
+      </fieldset>
+      <button class="btn btn-sm justify-self-start" type="submit">Enregistrer</button>
+    </form>
+    <hr class="my-6 border-line">
+    {% if member.is_active and not member.has_mfa %}
+    <form class="mb-6" method="post" action="{% url 'backoffice:staff_reinvite' member.id %}">{% csrf_token %}
+      <p class="mb-3 text-sm text-muted">La double authentification doit être activée dans les 72 heures qui suivent l'invitation. Une nouvelle invitation invalide le mot de passe actuel et envoie un nouveau lien.</p>
+      <button class="btn btn-ghost btn-sm" type="submit">Renvoyer l'invitation</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'backoffice:staff_set_active' member.id %}">{% csrf_token %}
+      {% if member.is_active %}
+      <input type="hidden" name="active" value="0">
+      <p class="mb-3 text-sm text-muted">La désactivation ferme immédiatement toutes ses sessions. Son historique est conservé.</p>
+      <button class="btn btn-ghost btn-sm border-danger/60 text-danger" type="submit">Désactiver le compte</button>
+      {% else %}
+      <input type="hidden" name="active" value="1">
+      <button class="btn btn-sm" type="submit">Réactiver le compte</button>
+      {% endif %}
+    </form>
+    {% else %}
+    <p class="mt-4 text-sm">{{ member.role_labels|join:", "|default:"Aucun rôle" }}</p>
+    <p class="mt-2 text-xs text-muted">Lecture seule.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2 class="display text-xl">Historique</h2>
+    <ul class="mt-4 grid gap-3 text-sm">
+      {% for e in history %}
+      <li><code class="text-gold-light">{{ e.action }}</code> · {{ e.actor }}<br><span class="text-xs text-muted">{{ e.at|date:"d/m/Y H:i" }}</span></li>
+      {% empty %}
+      <li class="text-muted">Aucune modification enregistrée.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

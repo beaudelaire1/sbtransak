@@ -1,0 +1,20 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Relances{% endblock %}
+{% block content %}
+<p class="kicker">Relation client</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Relances à faire</h1>
+<div class="mt-6 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Échéance</th><th scope="col">Client</th><th scope="col">Prospect</th><th scope="col">Objet</th><th scope="col">Responsable</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>{% for fu in items %}<tr>
+    <td class="whitespace-nowrap{% if fu.overdue %} font-semibold text-danger{% endif %}">{{ fu.due_at|date:"d/m/Y H:i" }}{% if fu.overdue %}<br><span class="text-xs">en retard</span>{% endif %}</td>
+    <td>{{ fu.party_name }}</td>
+    <td>{% if fu.lead_id %}<a class="hover:text-gold" href="{% url 'backoffice:lead_detail' fu.lead_id %}">{{ fu.lead_title }}</a>{% else %}—{% endif %}</td>
+    <td class="text-sm">{{ fu.notes|default:"—" }}</td>
+    <td class="text-sm">{{ fu.assigned_to }}</td>
+    <td>{% if perms.crm.manage_leads %}<div class="flex gap-2">
+      <form method="post" action="{% url 'backoffice:follow_up_action' fu.id 'faite' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Faite</button></form>
+      <form method="post" action="{% url 'backoffice:follow_up_action' fu.id 'annuler' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Annuler</button></form>
+    </div>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucune relance en attente.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

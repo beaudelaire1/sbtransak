@@ -1,0 +1,20 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Retours fournisseurs{% endblock %}
+{% block content %}
+<p class="kicker">Achats</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Retours fournisseurs</h1>
+{% include "backoffice/components/tabs.html" %}
+<p class="mt-4 text-sm text-muted">Un retour se saisit depuis la réception validée concernée. Le stock sort au coût de la réception.</p>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Numéro</th><th scope="col">Date</th><th scope="col">Fournisseur</th><th scope="col">Réception</th><th scope="col">Articles</th><th scope="col">Motif</th></tr></thead>
+  <tbody>{% for r, lines in rows %}<tr>
+    <td class="font-semibold">{{ r.number }}</td>
+    <td class="whitespace-nowrap text-sm">{{ r.returned_at|date:"d/m/Y" }}</td>
+    <td>{{ r.supplier_name }}</td>
+    <td class="text-sm"><a class="hover:text-gold" href="{% url 'backoffice:receipt' r.receipt_id %}">{{ r.receipt_number }}</a></td>
+    <td class="text-sm"><ul>{% for p, qty, cost in lines %}<li>{{ qty }} × {{ p.title|default:"?" }}{% if see_costs %} <span class="text-muted">({{ cost|amount:4 }} €)</span>{% endif %}</li>{% endfor %}</ul></td>
+    <td class="text-sm">{{ r.reason }}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun retour.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

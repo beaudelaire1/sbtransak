@@ -1,0 +1,37 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Règlements{% endblock %}
+{% block content %}
+<p class="kicker">Facturation</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Règlements</h1>
+{% include "backoffice/components/tabs.html" %}
+<p class="mt-4 text-sm text-muted">Un règlement s'encaisse depuis la commande. Il ne se modifie jamais : une erreur se corrige par une contre-passation motivée.</p>
+<form class="mt-4 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="moyen">Moyen</label><select class="form-control" id="moyen" name="moyen">{% for value, label in methods %}<option value="{{ value }}"{% if value == method %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+  <a class="btn btn-ghost btn-sm" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}export=xlsx">{% icon "download" %} Exporter (Excel)</a>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Date</th><th scope="col">Commande</th><th scope="col">Moyen</th><th scope="col" class="text-right">Montant</th><th scope="col">Affecté à</th><th scope="col">Saisi par</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>{% for p in page.object_list %}<tr>
+    <td class="text-sm whitespace-nowrap">{{ p.received_at|date:"d/m/Y H:i" }}</td>
+    <td><a class="hover:text-gold" href="{% url 'backoffice:order' p.order_id %}">{{ p.order_number }}</a></td>
+    <td class="text-sm">{{ p.method_label }}{% if p.reference %}<br><span class="text-muted">{{ p.reference }}</span>{% endif %}</td>
+    <td class="text-right whitespace-nowrap font-semibold">{{ p.amount|euros:"2" }}{% if p.refunded %}<br><span class="text-xs font-normal text-muted">remboursé {{ p.refunded|euros:"2" }}</span>{% endif %}</td>
+    <td class="text-sm">{% for n, a in p.allocations %}{{ n }} ({{ a|euros:"2" }}){% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td>
+    <td class="text-sm">{{ p.recorded_by }}{% if p.is_reversal %}<br><span class="badge">Contre-passation</span> {{ p.reason }}{% elif p.reversed %}<br><span class="badge">Contre-passé</span>{% endif %}</td>
+    <td>{% if not p.is_reversal and not p.reversed %}<details><summary class="cursor-pointer text-sm font-semibold">Corriger</summary><div class="mt-2 grid w-72 gap-3">
+      {% if perms.billing.reverse_payment and not p.refunded %}<form class="grid gap-2" method="post" action="{% url 'backoffice:payment_action' p.id 'contre-passer' %}">{% csrf_token %}<label class="text-xs" for="rev-{{ p.id }}">Motif de la contre-passation</label><input class="form-control" id="rev-{{ p.id }}" name="reason" required><button class="btn btn-ghost btn-sm" type="submit">Contre-passer</button></form>{% endif %}
+      {% if perms.billing.refund_payment and p.refundable > 0 %}<form class="grid gap-2" method="post" action="{% url 'backoffice:payment_action' p.id 'rembourser' %}">{% csrf_token %}
+        {% include "backoffice/components/fields.html" with form=refund_form %}
+        <p class="text-xs text-muted">{{ p.refundable|euros:"2" }} au plus.</p>
+        <button class="btn btn-ghost btn-sm" type="submit">Rembourser</button></form>{% endif %}
+    </div></details>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="7" class="py-10 text-center text-muted">Aucun règlement.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% if refunds %}
+<section class="card mt-8"><h2 class="mb-3 text-lg font-bold">Derniers remboursements</h2>
+  <ul class="grid gap-2 text-sm">{% for r in refunds %}<li>{{ r.refunded_at|date:"d/m/Y" }} · {{ r.order_number }} · {{ r.method_label }} · <strong>{{ r.amount|euros:"2" }}</strong> · {{ r.reason }}{% if r.credit_note_number %} · avoir {{ r.credit_note_number }}{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}
+{% endblock %}

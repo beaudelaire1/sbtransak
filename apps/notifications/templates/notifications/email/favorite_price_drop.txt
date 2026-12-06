@@ -1,0 +1,11 @@
+{% autoescape off %}Bonjour,
+
+{{ title }}, dans vos favoris, passe de {{ old_price }} à {{ new_price }}.
+{{ product_url }}
+
+Vous recevez cet e-mail car vous avez activé les alertes sur vos favoris.
+Gérer mes alertes : {{ unsubscribe_url }}
+
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

@@ -1,0 +1,84 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Réception {{ receipt.number|default:"brouillon" }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:receipts' %}">Réceptions</a></p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">{{ receipt.number|default:"Réception en préparation" }}</h1>
+  <span class="badge{% if receipt.status == 'POSTED' %} badge-ok{% else %} badge-gold{% endif %}">{{ receipt.status_label }}</span>
+</div>
+<p class="mt-2 text-sm text-muted">{% if receipt.is_direct_purchase %}Achat direct auprès de{% else %}Fournisseur :{% endif %} {% if receipt.supplier_id %}<a class="font-semibold hover:text-gold" href="{% url 'backoffice:supplier' receipt.supplier_id %}">{{ receipt.seller_name }}</a>{% else %}<span class="font-semibold">{{ receipt.seller_name }}</span>{% endif %}
+  {% if receipt.purchase_order_id %} · commande <a class="font-semibold hover:text-gold" href="{% url 'backoffice:purchase_order' receipt.purchase_order_id %}">{{ receipt.purchase_order_number }}</a>{% endif %}
+  · reçue le {{ receipt.received_at|date:"d/m/Y" }} · {{ receipt.currency }}{% if receipt.currency != "EUR" %} au taux {{ receipt.exchange_rate|amount:6 }} €{% endif %}
+  {% if receipt.supplier_document %} · document {{ receipt.supplier_document }}{% endif %} · règlement : {{ receipt.payment_label }}</p>
+
+<div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+  <section class="card">
+    <h2 class="mb-3 text-lg font-bold">Articles reçus</h2>
+    <form method="post" action="{% url 'backoffice:receipt_action' receipt.id 'quantites' %}">{% csrf_token %}
+    <div class="overflow-x-auto"><table class="data-table">
+      <thead><tr><th scope="col">Article</th><th scope="col" class="text-right">Quantité</th><th scope="col">Identification</th><th scope="col" class="text-right">Prix ({{ receipt.currency }})</th>{% if see_costs %}<th scope="col" class="text-right">Frais répartis</th><th scope="col" class="text-right">Coût unitaire (€)</th>{% endif %}{% if receipt.status == "POSTED" %}<th scope="col">Registre</th>{% endif %}</tr></thead>
+      <tbody>{% for line, p, tracking, landed, unit_cost in rows %}<tr>
+        <td>{{ p.title|default:"?" }}<br><span class="font-mono text-xs text-muted">{{ p.sku }}</span>{% if line.quantity_returned %}<br><span class="text-xs text-danger">{{ line.quantity_returned }} retourné{{ line.quantity_returned|pluralize }}</span>{% endif %}</td>
+        <td class="text-right">{% if receipt.status == "DRAFT" and perms.procurement.post_receipt %}<label class="sr-only" for="q-{{ line.id }}">Quantité reçue</label><input class="form-control w-20 text-right" id="q-{{ line.id }}" name="q-{{ line.id }}" inputmode="numeric" value="{{ line.quantity }}">{% else %}{{ line.quantity }}{% endif %}</td>
+        <td>{% if receipt.status == "DRAFT" and perms.procurement.post_receipt %}<label class="sr-only" for="id-{{ line.id }}">Identification</label><input class="form-control" id="id-{{ line.id }}" name="id-{{ line.id }}" value="{{ line.identification }}"{% if tracking == "SERIAL" %} placeholder="VIN ou n° de série"{% endif %}>{% else %}<span class="font-mono text-sm">{{ line.identification|default:"—" }}</span>{% endif %}</td>
+        <td class="text-right whitespace-nowrap">{% if see_costs %}{{ line.unit_price|amount:2 }}{% else %}<span class="text-muted">masqué</span>{% endif %}</td>
+        {% if see_costs %}<td class="text-right whitespace-nowrap">{{ landed|amount:2 }}</td><td class="text-right font-semibold whitespace-nowrap">{{ unit_cost|amount:4 }}</td>{% endif %}
+        {% if receipt.status == "POSTED" %}<td class="text-sm">{% if line.register_entry_id %}{% if perms.registry.view_register %}<a class="hover:text-gold" href="{% url 'backoffice:register_entry' line.register_entry_id %}">Inscrit</a>{% else %}Inscrit{% endif %}{% else %}<span class="text-muted">Neuf</span>{% endif %}</td>{% endif %}
+      </tr>{% empty %}<tr><td colspan="7" class="py-8 text-center text-muted">Aucune ligne.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if receipt.status == "DRAFT" and perms.procurement.post_receipt and rows %}
+    <div class="mt-4 flex flex-wrap items-center gap-3"><button class="btn btn-ghost btn-sm" type="submit">Enregistrer les quantités</button><span class="text-xs text-muted">Mettez 0 pour retirer une ligne non livrée. Les articles d'occasion exigent une identification (registre).</span></div>
+    {% endif %}
+    </form>
+    {% if receipt.status == "DRAFT" and perms.procurement.post_receipt %}
+    <form class="mt-6 grid gap-3 border-t border-line pt-5 md:grid-cols-5" method="post" action="{% url 'backoffice:receipt_action' receipt.id 'ligne' %}">{% csrf_token %}
+      <h3 class="font-semibold md:col-span-5">Article non commandé</h3>
+      {% include "backoffice/components/fields.html" with form=line_form %}
+      <div class="self-end"><button class="btn btn-ghost btn-sm" type="submit">Ajouter</button></div>
+    </form>
+    {% endif %}
+  </section>
+
+  <div class="grid content-start gap-6">
+    {% if receipt.status == "DRAFT" and perms.procurement.post_receipt %}
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Validation</h2>
+      <p class="text-sm text-muted">La validation fige les coûts, fait entrer le stock, recalcule le PMP et inscrit au registre les biens d'occasion. Elle est définitive : une erreur se corrige ensuite par un retour ou un ajustement tracé.</p>
+      <form method="post" action="{% url 'backoffice:receipt_action' receipt.id 'valider' %}">{% csrf_token %}<button class="btn btn-sm" type="submit"{% if not rows %} disabled{% endif %}>Valider la réception</button></form>
+    </section>
+    <form class="card grid gap-3" method="post" action="{% url 'backoffice:receipt_action' receipt.id 'entete' %}">{% csrf_token %}
+      <h2 class="text-lg font-bold">En-tête</h2>
+      <input type="hidden" name="version" value="{{ receipt.version }}">
+      {% include "backoffice/components/fields.html" with form=header_form %}
+      <div><button class="btn btn-ghost btn-sm" type="submit">Enregistrer</button></div>
+    </form>
+    {% endif %}
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Frais d'approche</h2>
+      <ul class="grid gap-2 text-sm">{% for c in receipt.landed_costs %}<li class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2"><span><strong>{{ c.kind_label }}</strong>{% if c.label %} · {{ c.label }}{% endif %}<br><span class="text-xs text-muted">{{ c.method_label }}{% if c.has_file %} · justificatif joint{% endif %}</span></span><span class="whitespace-nowrap">{{ c.amount|euros }}</span>
+        {% if receipt.status == "DRAFT" and perms.procurement.manage_landed_costs %}<form method="post" action="{% url 'backoffice:receipt_action' receipt.id 'retirer-frais' %}">{% csrf_token %}<input type="hidden" name="cost_id" value="{{ c.id }}"><button class="btn btn-ghost btn-sm text-danger" type="submit">Retirer</button></form>{% endif %}</li>
+      {% empty %}<li class="text-muted">Aucun frais (fret, octroi de mer, transit, assurance).</li>{% endfor %}</ul>
+      {% if receipt.status == "DRAFT" and perms.procurement.manage_landed_costs %}
+      <form class="mt-4 grid gap-3" method="post" enctype="multipart/form-data" action="{% url 'backoffice:receipt_action' receipt.id 'frais' %}">{% csrf_token %}
+        {% include "backoffice/components/fields.html" with form=landed_form %}
+        <div><button class="btn btn-ghost btn-sm" type="submit">Ajouter les frais</button></div>
+      </form>
+      {% endif %}
+    </section>
+    {% if receipt.status == "POSTED" and not receipt.is_direct_purchase %}
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Retours fournisseur</h2>
+      <ul class="grid gap-2 text-sm">{% for r in returns %}<li><strong>{{ r.number }}</strong> · {{ r.returned_at|date:"d/m/Y" }} · {{ r.reason }}</li>{% empty %}<li class="text-muted">Aucun retour.</li>{% endfor %}</ul>
+      {% if perms.procurement.manage_returns and returnable %}
+      <form class="mt-4 grid gap-3" method="post" action="{% url 'backoffice:receipt_action' receipt.id 'retour' %}">{% csrf_token %}
+        {% for line, p, tracking, landed, unit_cost in rows %}{% if line.quantity > line.quantity_returned %}<div class="field"><label for="r-{{ line.id }}">{{ p.title|default:"?" }} (reçu {{ line.quantity }}, déjà retourné {{ line.quantity_returned }})</label><input class="form-control w-24" id="r-{{ line.id }}" name="r-{{ line.id }}" inputmode="numeric" placeholder="0"></div>{% endif %}{% endfor %}
+        <div class="field"><label for="return-reason">Motif du retour</label><input class="form-control" id="return-reason" name="reason" required></div>
+        <div><button class="btn btn-ghost btn-sm" type="submit">Enregistrer le retour</button></div>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

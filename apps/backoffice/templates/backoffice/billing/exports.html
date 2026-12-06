@@ -1,0 +1,31 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Exports comptables{% endblock %}
+{% block content %}
+<p class="kicker">Facturation</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Exports comptables</h1>
+{% include "backoffice/components/tabs.html" %}
+<div class="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+  <form class="card grid gap-4" method="get">
+    <h2 class="text-lg font-bold">Période</h2>
+    <div class="grid gap-3 sm:grid-cols-2">{% include "backoffice/components/fields.html" with form=form %}</div>
+    <fieldset class="field"><legend class="mb-2">Format</legend>
+      <label class="choice"><input type="radio" name="format" value="xlsx" checked> Excel (.xlsx)</label>
+      <label class="choice"><input type="radio" name="format" value="csv"> CSV pour le logiciel comptable</label>
+    </fieldset>
+    <div class="flex flex-wrap gap-3">
+      <button class="btn btn-sm" type="submit" name="journal" value="ventes">{% icon "download" %} Journal des ventes</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="journal" value="encaissements">{% icon "download" %} Journal des encaissements</button>
+    </div>
+    <p class="text-xs text-muted">Excel : montants et dates en vraies valeurs, prêts pour les sommes et les filtres. CSV : séparateur point-virgule, montants à la virgule, UTF-8, pour l'import dans le logiciel de l'expert-comptable.</p>
+  </form>
+  <section class="card text-sm">
+    <h2 class="mb-3 text-lg font-bold">Raccourcis (Excel)</h2>
+    <ul class="grid gap-2">
+      <li><a class="font-semibold hover:text-gold" href="?start={{ current.0|date:'Y-m-d' }}&amp;end={{ current.1|date:'Y-m-d' }}&amp;journal=ventes&amp;format=xlsx">Ventes du mois en cours</a></li>
+      <li><a class="font-semibold hover:text-gold" href="?start={{ previous.0|date:'Y-m-d' }}&amp;end={{ previous.1|date:'Y-m-d' }}&amp;journal=ventes&amp;format=xlsx">Ventes du mois précédent</a></li>
+      <li><a class="font-semibold hover:text-gold" href="?start={{ previous.0|date:'Y-m-d' }}&amp;end={{ previous.1|date:'Y-m-d' }}&amp;journal=encaissements&amp;format=xlsx">Encaissements du mois précédent</a></li>
+    </ul>
+    <p class="mt-4 text-muted">Journal des ventes : factures, acomptes et avoirs émis (avoirs en négatif). Journal des encaissements : règlements, contre-passations et remboursements.</p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "layouts/public.html" %}
+{% block title %}Accès à la gestion suspendu — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="section grid min-h-[70vh] place-items-center pt-40 text-center">
+  <div class="wrap max-w-xl">
+    <p class="display text-[clamp(5rem,18vw,12rem)] text-gold">403</p>
+    <h1 class="display mt-2 text-4xl">Double authentification à réactiver</h1>
+    <p class="mx-auto mt-4 text-muted">Le compte <strong class="break-all">{{ request.user.email }}</strong> n'a pas activé sa double authentification dans les 72 heures qui suivent l'invitation. Par sécurité, l'accès à la gestion est suspendu.</p>
+    <p class="mx-auto mt-3 text-sm text-muted">Demandez à un administrateur de vous renvoyer une invitation (Gestion › Utilisateurs et rôles). Vous recevrez un nouveau lien par e-mail.</p>
+    <div class="mt-8 flex flex-wrap justify-center gap-3"><a class="btn" href="/">Retour à l'accueil</a><form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="btn btn-ghost" type="submit">Se déconnecter</button></form></div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "emails/base.html" %}
+{% block title %}Événement en quarantaine{% endblock %}
+{% block preheader %}{{ event_name }} a échoué 8 fois et attend une intervention.{% endblock %}
+{% block kicker_row %}<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#E0574F;font-weight:700;">Alerte d'exploitation</p>{% endblock %}
+{% block heading %}Un événement est en quarantaine{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">L'événement <strong style="color:#F3F1EC;">{{ event_name }}</strong> a échoué après 8 essais. Ses effets (e-mails, notifications) ne sont pas produits tant qu'il n'est pas relancé depuis la supervision.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px 0;background-color:#17191D;border-radius:10px;">
+{% if event_id %}<tr><td style="padding:10px 16px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#8D8A84;width:110px;vertical-align:top;">Identifiant</td><td style="padding:10px 16px;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;color:#F3F1EC;">{{ event_id }}</td></tr>{% endif %}
+</table>
+{% if error %}<pre style="margin:0 0 12px 0;padding:14px;background-color:#17191D;border-radius:10px;font-family:Consolas,Menlo,monospace;font-size:12px;line-height:18px;color:#D8D5CE;white-space:pre-wrap;word-break:break-word;">{{ error }}</pre>{% endif %}
+{% endblock %}
+{% block cta_row %}{% with cta_url=site_url|add:"/gestion/supervision/" cta_label="Ouvrir la supervision" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block signature %}{% endblock %}
+{% block footer_note %}Alerte automatique envoyée aux super administrateurs.{% endblock %}

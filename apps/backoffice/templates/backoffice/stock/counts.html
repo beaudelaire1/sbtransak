@@ -1,0 +1,11 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Inventaires{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:stock' %}">Stock</a></p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Inventaires</h1>
+{% if can_edit %}<form class="card mt-6 grid gap-4 md:grid-cols-4 md:items-end" method="post">{% csrf_token %}{% include "backoffice/components/fields.html" %}<button class="btn btn-sm" type="submit">Ouvrir l'inventaire</button></form>{% endif %}
+<div class="mt-6 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Ouvert le</th><th scope="col">Intitulé</th><th scope="col">Statut</th><th scope="col">Validé le</th></tr></thead>
+  <tbody>{% for c in counts %}<tr><td class="text-sm">{{ c.created_at|date:"d/m/Y H:i" }}</td><td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:count_detail' c.pk %}">{{ c.label }}</a></td><td><span class="badge{% if c.status == 'OPEN' %} badge-gold{% elif c.status == 'VALIDATED' %} badge-ok{% endif %}">{{ c.get_status_display }}</span></td><td class="text-sm">{{ c.validated_at|date:"d/m/Y H:i"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="py-10 text-center text-muted">Aucun inventaire.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

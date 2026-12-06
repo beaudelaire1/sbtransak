@@ -1,0 +1,24 @@
+{% extends "pdf/base.html" %}
+{% block orientation %}landscape{% endblock %}
+{% block title %}Registre des objets mobiliers{% endblock %}
+{% block heading %}<h1>Registre des objets mobiliers</h1><div class="muted small">{% if start or end %}Période : {{ start|date:"d/m/Y"|default:"origine" }} au {{ end|date:"d/m/Y"|default:"ce jour" }}{% else %}Toutes les inscriptions{% endif %} · édité le {% now "d/m/Y à H:i" %}</div>{% endblock %}
+{% block content %}
+<table>
+  <thead><tr><th>N°</th><th>Inscrit le</th><th>Acquis le</th><th>Désignation et identification</th><th>Vendeur</th><th>Pièce d'identité ou SIRET</th><th class="num">Prix</th><th>Règlement</th></tr></thead>
+  <tbody>
+  {% for e, who in rows %}
+  <tr>
+    <td><strong>{{ e.number }}</strong></td>
+    <td class="small">{{ e.recorded_at|date:"d/m/Y H:i" }}</td>
+    <td class="small">{{ e.acquired_at|date:"d/m/Y" }}</td>
+    <td>{{ e.description }}<br><span class="small">{{ e.identification }}</span>{% if e.rectifies_number %}<br><span class="small"><strong>Rectifie le n° {{ e.rectifies_number }}</strong> : {{ e.rectification_reason }}</span>{% endif %}{% if e.rectified_by %}<br><span class="small muted">Rectifiée par le n° {{ e.rectified_by|join:", " }}</span>{% endif %}</td>
+    <td>{{ who.name }}<br><span class="small">{{ who.address }}</span>{% if who.birth_date %}<br><span class="small">Né(e) le {{ who.birth_date }}{% if who.birth_place %} à {{ who.birth_place }}{% endif %}</span>{% endif %}</td>
+    <td class="small">{% if who.kind == "PERSON" %}{{ who.document_label }} n° {{ who.document_number }}{% if who.document_issued_at %}<br>délivrée le {{ who.document_issued_at }}{% endif %}{% if who.document_issued_by %} par {{ who.document_issued_by }}{% endif %}{% else %}SIRET {{ who.siret|default:"—" }}{% endif %}</td>
+    <td class="num">{{ e.price|floatformat:"2" }} €</td>
+    <td class="small">{{ e.payment_label }}</td>
+  </tr>
+  {% empty %}<tr><td colspan="8" class="muted">Aucune inscription sur la période.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p class="small muted" style="margin-top:12px">Document confidentiel : données d'identité des vendeurs. Chaque édition est tracée (qui, quand, motif).</p>
+{% endblock %}

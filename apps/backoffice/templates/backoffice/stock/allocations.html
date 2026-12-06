@@ -1,0 +1,10 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Allocations{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:stock' %}">Stock</a></p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Allocations actives</h1>
+<div class="mt-6 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Produit</th><th scope="col">Quantité</th><th scope="col">Pour</th><th scope="col">Expiration</th><th scope="col"></th></tr></thead>
+  <tbody>{% for a, p in rows %}<tr><td>{% if p %}<a class="font-semibold hover:text-gold" href="{% url 'backoffice:stock_product' p.id %}">{{ p.title }}</a>{% endif %}</td><td>{{ a.quantity }}</td><td>{{ a.holder }}</td><td class="text-sm">{{ a.expires_at|date:"d/m/Y H:i"|default:"—" }}</td><td>{% if can_edit %}<form method="post" action="{% url 'backoffice:allocation_release' a.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-ghost btn-sm" type="submit">Libérer</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="py-10 text-center text-muted">Aucune allocation active.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

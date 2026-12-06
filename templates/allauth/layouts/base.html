@@ -1,0 +1,9 @@
+{% extends staff_shell|yesno:"layouts/gestion.html,layouts/public.html" %}
+{% comment %}
+Pages d'authentification (allauth). Un collaborateur actif les voit dans la coque de la gestion (mot de
+passe, e-mails, double authentification) ; les autres visiteurs dans celle du site public.
+{% endcomment %}
+{% block title %}{% block head_title %}{% endblock %}{% if not staff_shell %} — {{ business.trade_name }}{% endif %}{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+{% block before_content %}{% if staff_shell %}<p class="kicker">Mon compte</p><div class="card prose-auth mt-4 max-w-2xl">{% else %}<section class="auth-shell"><div class="wrap max-w-xl"><div class="card prose-auth">{% endif %}{% endblock %}
+{% block after_content %}{% block extra_body %}{% endblock %}</div>{% if staff_shell %}<p class="mt-6 text-sm text-muted"><a class="hover:text-gold" href="{% url 'backoffice:security' %}">← Retour à mon compte et sécurité</a></p>{% else %}{% if user.is_authenticated %}<p class="mt-6 text-sm text-muted"><a class="hover:text-gold" href="{% url 'account:home' %}">← Retour à mon compte</a></p>{% endif %}</div></section>{% endif %}{% endblock %}

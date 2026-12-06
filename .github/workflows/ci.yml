@@ -1,0 +1,64 @@
+# Chaîne d'intégration (ARCHITECTURE.md §8.3).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: sbtransak
+          POSTGRES_USER: sbtransak
+          POSTGRES_PASSWORD: sbtransak
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sbtransak" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-secret
+      DATABASE_URL: postgres://sbtransak:sbtransak@localhost:5432/sbtransak
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - name: Dépendances
+        run: pip install -r requirements/dev.txt
+      - name: Ruff (lint et format)
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Frontières entre modules (import-linter)
+        run: lint-imports
+      - name: Migrations à jour
+        run: python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+      - name: Tests (PostgreSQL, dont tests d'architecture)
+        run: pytest
+      - name: Contrôles de déploiement
+        run: python manage.py check --deploy --fail-level WARNING
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: ci-${{ github.run_id }}-0123456789abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJ
+          DJANGO_ALLOWED_HOSTS: sbtransak.example
+          DJANGO_ADMIN_URL: ci-admin/
+          EMAIL_HOST: smtp.example
+          SITE_URL: https://sbtransak.example
+          FIELD_ENCRYPTION_KEYS: "1:Y2ktb25seS1ub3QtYS1yZWFsLWtleS0zMmJ5dGVzISE="  # clé factice, CI uniquement
+      - name: CSS à jour (Tailwind autonome)
+        run: |
+          scripts/tailwind.sh
+          git diff --exit-code static/css/app.css
+      - name: Audit des dépendances (verrou de production, dépendances indirectes comprises)
+        run: pip-audit --require-hashes --disable-pip -r requirements/base.lock

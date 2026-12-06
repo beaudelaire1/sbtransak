@@ -1,0 +1,76 @@
+{% extends "layouts/public.html" %}
+{% block title %}{{ product.title }} — {{ business.trade_name }}{% endblock %}
+{% block description %}{{ product.title }}{% if card.brand_name %} {{ card.brand_name }}{% endif %}, {{ card.condition_label|lower }}. {{ status.label }}. Compatibilités et références.{% endblock %}
+{% block og_title %}{{ product.title }}{% endblock %}
+{% block head %}<script type="application/ld+json" nonce="{{ csp_nonce }}">{{ jsonld|safe }}</script>{% endblock %}
+{% block content %}
+<section class="wrap page-head pb-6">
+  <nav class="mb-6 text-sm text-muted" aria-label="Fil d'Ariane"><a class="hover:text-gold" href="{% url 'storefront:parts' %}">Pièces</a>{% if product.category_name %} <span aria-hidden="true">/</span> <span>{{ product.category_name }}</span>{% endif %}</nav>
+  <p class="mb-2 flex flex-wrap gap-2">{% include "storefront/components/status.html" %}<span class="pill pill-muted">{{ card.condition_label }}{% if card.grade %} · grade {{ card.grade }}{% endif %}</span>{% if card.discount %}<span class="pill pill-gold">Promotion</span>{% endif %}</p>
+  <h1 class="display text-[clamp(2rem,4.5vw,3.4rem)]">{{ product.title }}</h1>
+  {% if card.brand_name %}<p class="mt-2 text-lg text-muted">{{ card.brand_name }}</p>{% endif %}
+</section>
+<section class="wrap grid gap-10 pb-16 lg:grid-cols-[1.2fr_1fr]">
+  <div class="grid gap-4">
+    <div class="aspect-square overflow-hidden rounded-[var(--radius-card)] border border-line bg-ink-3">
+      {% include "storefront/components/picture.html" with image=product.main_image alt=product.title eager=True class="h-full w-full object-contain p-6" sizes="(min-width: 1024px) 50vw, 100vw" %}
+    </div>
+    {% if product.images|length > 1 %}<ul class="grid grid-cols-4 gap-3" aria-label="Autres photos">{% for image in product.images|slice:"1:" %}<li class="aspect-square overflow-hidden rounded-xl border border-line bg-ink-3">{% include "storefront/components/picture.html" with image=image alt=product.title class="h-full w-full object-contain p-2" sizes="20vw" %}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  <div class="grid content-start gap-6">
+    <div class="card grid gap-4">
+      {% include "storefront/components/price.html" %}
+      <p class="text-sm text-muted">Prix TTC. Disponibilité : <strong class="text-cream">{{ status.label }}</strong>.</p>
+      {% if configuration %}
+        {% if fitment %}<p class="fitment fitment-{{ fitment.status|lower }}">Pour votre {{ configuration.model_name }} : {{ fitment.status_label|lower }}{% if fitment.status != "CONFIRMED" %} — à confirmer avec un conseiller{% endif %}.</p>
+        {% else %}<p class="text-sm text-muted">Aucune compatibilité enregistrée avec votre {{ configuration.model_name }}. Demandez-nous de vérifier.</p>{% endif %}
+      {% endif %}
+      {% if status.code == "AVAILABLE" %}
+      <form method="post" action="{% url 'storefront:cart_add' %}" class="flex flex-wrap items-end gap-3">
+        {% csrf_token %}<input type="hidden" name="sku" value="{{ product.sku }}"><input type="hidden" name="next" value="{{ request.path }}">
+        <div><label class="mb-1 block text-xs font-semibold" for="qty">Quantité</label>
+        <input id="qty" class="form-control !w-24" type="number" name="quantity" value="1" min="1" max="{{ available|default:1 }}" inputmode="numeric"></div>
+        <button class="btn flex-1 justify-center" type="submit">Ajouter au panier</button>
+      </form>
+      <a class="btn btn-ghost justify-center" href="{% url 'storefront:inquiry' %}?produit={{ product.sku }}&amp;type=INFORMATION">Vérifier la compatibilité</a>
+      {% else %}
+      <a class="btn justify-center" href="{% url 'storefront:inquiry' %}?produit={{ product.sku }}&amp;type=QUOTE_REQUEST">Demander cette pièce <span aria-hidden="true">↗</span></a>
+      <a class="btn btn-ghost justify-center" href="{% url 'storefront:inquiry' %}?produit={{ product.sku }}&amp;type=INFORMATION">Vérifier la compatibilité</a>
+      {% endif %}
+      {% include "storefront/components/favorite.html" %}
+      <p class="text-xs text-muted">Référence {{ product.sku }}. Commande confirmée par un conseiller, retrait en agence.</p>
+    </div>
+    {% if detail.references %}
+    <div class="card">
+      <h2 class="mb-3 text-lg font-bold">Références</h2>
+      <dl class="spec-list sm:grid-cols-1">{% for ref in detail.references %}<div><dt>{{ ref.kind_label }}</dt><dd class="font-mono">{{ ref.value }}</dd></div>{% endfor %}</dl>
+    </div>
+    {% endif %}
+    <div class="card">
+      <h2 class="mb-3 text-lg font-bold">Garanties</h2>
+      <p class="text-sm text-[#d8d5cd]">Garantie légale de conformité et garantie des vices cachés, dans les conditions prévues par la loi.</p>
+      {% if card.commercial_warranty_months %}<p class="mt-3 text-sm text-[#d8d5cd]"><strong class="text-gold">Garantie commerciale : {{ card.commercial_warranty_months }} mois.</strong> {{ detail.commercial_warranty_terms }}</p>{% endif %}
+    </div>
+  </div>
+</section>
+<section class="wrap grid gap-12 pb-20 lg:grid-cols-[1.2fr_1fr]">
+  <div>
+    {% if product.description or detail.technical_description %}<h2 class="display mb-4 text-3xl">Description</h2><div class="legal">{{ product.description|linebreaks }}{{ detail.technical_description|linebreaks }}</div>{% endif %}
+  </div>
+  <div>
+    <h2 class="display mb-4 text-3xl">Compatibilités</h2>
+    {% if detail.fitments %}
+    <ul class="grid gap-2">
+      {% for f in detail.fitments %}<li class="flex flex-wrap justify-between gap-3 border-b border-line py-3 text-sm"><span>{{ f.configuration.full_label }}</span><span class="fitment fitment-{{ f.status|lower }}">{{ f.status_label }}</span></li>{% endfor %}
+    </ul>
+    <p class="mt-4 text-xs text-muted">« Confirmée » : vérifiée sur une source identifiée. « Indicative » : probable, à confirmer. « Non vérifiée » : aucune vérification, ne pas commander sans confirmation.</p>
+    {% else %}<p class="text-muted">Aucune compatibilité enregistrée. Indiquez-nous votre véhicule, nous vérifions pour vous.</p>{% endif %}
+  </div>
+</section>
+{% if similar %}
+<section class="wrap pb-24">
+  <h2 class="display mb-8 text-3xl">Pièces similaires</h2>
+  <div class="tile-grid lg:grid-cols-4">{% for tile in similar %}{% include "storefront/components/part_tile.html" %}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

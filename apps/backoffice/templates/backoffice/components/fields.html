@@ -1,0 +1,13 @@
+{% if form.non_field_errors %}<p class="rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+{% for field in form.visible_fields %}
+  {% if field.widget_type == "checkbox" %}
+  <div class="field{% if field.errors %} has-error{% endif %}"><label class="choice">{{ field }} {{ field.label }}</label>{% if field.help_text %}<p class="text-xs text-muted">{{ field.help_text }}</p>{% endif %}{% for e in field.errors %}<p class="error">{{ e }}</p>{% endfor %}</div>
+  {% elif field.widget_type == "checkboxselectmultiple" or field.widget_type == "radioselect" %}
+  <fieldset class="field{% if field.errors %} has-error{% endif %}"><legend class="mb-2">{{ field.label }}</legend>
+    <div class="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">{% for opt in field %}<label class="choice">{{ opt.tag }} {{ opt.choice_label }}</label>{% endfor %}</div>
+    {% for e in field.errors %}<p class="error">{{ e }}</p>{% endfor %}</fieldset>
+  {% else %}
+  {% include "components/field.html" %}
+  {% endif %}
+{% endfor %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}

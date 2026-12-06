@@ -1,0 +1,26 @@
+{% extends "layouts/account.html" %}
+{% block title %}Rétractation — commande {{ order.number }}{% endblock %}
+{% block account_content %}
+<p class="kicker"><a class="hover:text-gold" href="{% url 'account:order' order.number %}">Commande {{ order.number }}</a></p>
+<h1 class="display text-[clamp(2.2rem,4.5vw,3.6rem)]">Formulaire de rétractation</h1>
+{% if not allowed %}
+<p class="card mt-8 !p-5">{{ why }}</p>
+{% else %}
+<p class="mt-4 max-w-2xl text-muted">Vous pouvez vous rétracter jusqu'au <strong class="text-cream">{{ deadline|date:"d/m/Y" }}</strong> inclus, sans avoir à justifier de motif. Indiquez les articles concernés ; un accusé de réception vous est envoyé par e-mail.</p>
+{% if errors %}<div class="card mt-6 !p-5" role="alert">{% for e in errors %}<p class="text-[var(--color-danger)]">{{ e }}</p>{% endfor %}</div>{% endif %}
+<form method="post" class="card mt-8 grid gap-5">
+  {% csrf_token %}
+  <fieldset class="grid gap-3"><legend class="mb-2 font-bold">Articles remis</legend>
+  {% for l in lines %}
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+      <label for="q-{{ l.id }}">{{ l.description }} <span class="text-xs text-muted">(réf. {{ l.sku }}, {{ l.returnable }} retournable{{ l.returnable|pluralize }})</span></label>
+      <input id="q-{{ l.id }}" class="form-control !w-24 !py-2" type="number" name="q-{{ l.id }}" min="0" max="{{ l.returnable }}" value="{{ l.returnable }}" inputmode="numeric">
+    </div>
+  {% endfor %}
+  </fieldset>
+  <div><label class="mb-1 block text-sm font-semibold" for="comment">Commentaire (facultatif)</label><textarea id="comment" name="comment" rows="3" class="form-control" maxlength="2000"></textarea></div>
+  <p class="text-xs text-muted">Je notifie par la présente ma rétractation du contrat portant sur la vente des biens ci-dessus. Les articles sont à rapporter à l'agence dans les 14 jours ; le remboursement intervient au plus tard 14 jours après réception de cette demande.</p>
+  <button class="btn justify-self-start" type="submit">Envoyer ma rétractation</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{% endblock %}</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("fonts/inter-latin-wght.woff2") format("woff2"); font-weight: 100 900; }
+  @page { size: A4 {% block orientation %}portrait{% endblock %}; margin: 16mm 14mm 18mm;
+    @bottom-left { content: "{{ business.trade_name }}"; font: 8pt "Inter", sans-serif; color: #6b6f76; }
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 8pt "Inter", sans-serif; color: #6b6f76; } }
+  body { font: 9.5pt/1.4 "Inter", "DejaVu Sans", sans-serif; color: #111; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #D6A53A; padding-bottom: 8px; margin-bottom: 14px; }
+  .brand { font-weight: 800; font-size: 15pt; letter-spacing: .02em; }
+  .brand b { color: #B8860B; }
+  .muted { color: #6b6f76; }
+  h1 { font-size: 15pt; margin: 0 0 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .06em; color: #6b6f76; border-bottom: 1px solid #ccc; padding: 4px 5px; }
+  td { border-bottom: 1px solid #e4e4e4; padding: 5px; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; }
+  .total td { font-weight: 700; border-top: 1.5px solid #111; }
+  .small { font-size: 8pt; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div><div class="brand">SB <b>TRANSAK</b></div><div class="muted small">{{ business.trade_name }} · {{ business.area }}<br>{{ business.phones|join:" · " }}{% if business.public_email %} · {{ business.public_email }}{% endif %}</div></div>
+  <div style="text-align:right">{% block heading %}{% endblock %}</div>
+</div>
+{% block content %}{% endblock %}
+</body>
+</html>

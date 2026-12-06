@@ -1,0 +1,18 @@
+{% extends "layouts/public.html" %}
+{% block title %}Questions fréquentes — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="wrap page-head">
+  <p class="kicker">FAQ</p>
+  <h1 class="display text-[clamp(2.6rem,6vw,4.6rem)]">Questions fréquentes</h1>
+</section>
+<section class="wrap max-w-4xl pb-24">
+  {% for theme, entries in groups %}
+  <h2 class="display mt-12 mb-4 text-2xl text-gold">{{ theme }}</h2>
+  <div class="grid gap-3">
+    {% for entry in entries %}<details class="card py-5"><summary class="cursor-pointer text-lg font-semibold">{{ entry.question }}</summary><div class="legal mt-4">{{ entry.html }}</div></details>{% endfor %}
+  </div>
+  {% empty %}
+  <div class="card"><p class="text-muted">La FAQ est en cours de rédaction. Une question ? <a class="text-gold underline" href="{% url 'storefront:contact' %}">Écrivez-nous</a>.</p></div>
+  {% endfor %}
+</section>
+{% endblock %}

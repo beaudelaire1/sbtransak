@@ -1,0 +1,40 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Commandes fournisseurs{% endblock %}
+{% block content %}
+<p class="kicker">Achats</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Commandes fournisseurs</h1>
+{% include "backoffice/components/tabs.html" %}
+{% if perms.procurement.manage_orders %}
+<div class="mt-6 grid gap-4 xl:grid-cols-2">
+  <form class="card grid gap-3 md:grid-cols-2" method="post" action="{% url 'backoffice:purchase_order_create' %}">{% csrf_token %}
+    <h2 class="text-lg font-bold md:col-span-2">Nouvelle commande</h2>
+    {% include "backoffice/components/fields.html" with form=new_form %}
+    <div class="md:col-span-2"><button class="btn btn-sm" type="submit">Créer le brouillon</button></div>
+  </form>
+  <form class="card grid content-start gap-3" method="post" action="{% url 'backoffice:purchase_order_create' %}">{% csrf_token %}
+    <input type="hidden" name="source" value="alertes">
+    <h2 class="text-lg font-bold">Depuis les alertes de seuil</h2>
+    <p class="text-sm text-muted">{{ low_stock }} article{{ low_stock|pluralize }} sous le seuil. Le brouillon reprend ceux que le fournisseur propose (offres), quantité : deux fois le seuil moins le disponible.</p>
+    <div class="field"><label for="alert-supplier">Fournisseur</label><select class="form-control" id="alert-supplier" name="supplier_id" required>{% for value, label in new_form.fields.supplier_id.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+    <div><button class="btn btn-ghost btn-sm" type="submit"{% if not low_stock %} disabled{% endif %}>Générer le brouillon</button></div>
+  </form>
+</div>
+{% endif %}
+<form class="mt-6 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Numéro</th><th scope="col">Fournisseur</th><th scope="col">Créée le</th><th scope="col">Livraison souhaitée</th><th scope="col">Devise</th><th scope="col">Statut</th></tr></thead>
+  <tbody>{% for o in page.object_list %}<tr>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:purchase_order' o.id %}">{{ o.number|default:"Brouillon" }}</a></td>
+    <td>{{ o.supplier_name }}</td>
+    <td class="whitespace-nowrap text-sm">{{ o.created_at|date:"d/m/Y" }}</td>
+    <td class="whitespace-nowrap text-sm">{{ o.expected_at|date:"d/m/Y"|default:"—" }}</td>
+    <td class="text-sm">{{ o.currency }}</td>
+    <td><span class="badge{% if o.status == 'RECEIVED' or o.status == 'CLOSED' %} badge-ok{% elif o.status == 'SENT' or o.status == 'PARTIALLY_RECEIVED' %} badge-gold{% endif %}">{{ o.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucune commande.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

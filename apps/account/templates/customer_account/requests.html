@@ -1,0 +1,17 @@
+{% extends "layouts/account.html" %}
+{% block title %}Mes demandes — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display mb-8 text-[clamp(2.4rem,5vw,4rem)]">Mes demandes</h1>
+<ul class="grid gap-3">
+  {% for i in items %}
+  <li class="card !p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3"><p class="font-semibold">{{ i.subject }}</p><span class="badge{% if i.status == 'CLOSED' %} badge-ok{% else %} badge-gold{% endif %}">{{ i.status_label }}</span></div>
+    <p class="mt-1 text-xs text-muted">{{ i.kind_label }} · {{ i.created_at|date:"d/m/Y H:i" }}{% if i.assigned_to %} · suivie par {{ i.assigned_to }}{% endif %}</p>
+    {% if i.message %}<p class="mt-3 text-sm text-muted">{{ i.message|truncatechars:280 }}</p>{% endif %}
+  </li>
+  {% empty %}
+  <li class="card text-center text-muted">Aucune demande. Pour réserver un véhicule ou demander une pièce, utilisez le bouton de sa fiche.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

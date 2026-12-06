@@ -1,0 +1,23 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Exécutions{% endblock %}
+{% block content %}
+<p class="kicker">Ventes</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Retraits et livraisons</h1>
+{% include "backoffice/components/tabs.html" %}
+<form class="mt-4 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Numéro</th><th scope="col">Commande</th><th scope="col">Mode</th><th scope="col">Articles</th><th scope="col">Prévue le</th><th scope="col">Statut</th></tr></thead>
+  <tbody>{% for x in page.object_list %}<tr>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:fulfillment' x.id %}">{{ x.number }}</a></td>
+    <td><a class="hover:text-gold" href="{% url 'backoffice:order' x.order_id %}">{{ x.order_number }}</a></td>
+    <td class="text-sm">{{ x.method_label }}</td>
+    <td class="text-sm">{% for d, s, q in x.lines %}{{ q }} × {{ d }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+    <td class="text-sm whitespace-nowrap">{{ x.planned_at|date:"d/m/Y H:i"|default:"—" }}</td>
+    <td><span class="badge{% if x.status == 'HANDED_OVER' %} badge-ok{% elif x.status == 'READY' %} badge-gold{% endif %}">{{ x.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucune exécution.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

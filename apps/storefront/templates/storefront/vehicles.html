@@ -1,0 +1,75 @@
+{% extends "layouts/public.html" %}
+{% block title %}Véhicules neufs et d'occasion en Guyane — {{ business.trade_name }}{% endblock %}
+{% block description %}Catalogue des véhicules neufs et d'occasion de {{ business.trade_name }} : filtres par marque, prix, année, kilométrage, carburant et équipements.{% endblock %}
+{% block content %}
+<section class="wrap page-head">
+  <p class="kicker">Catalogue</p>
+  <h1 class="display text-[clamp(2.6rem,6vw,4.6rem)]">Nos véhicules</h1>
+  <p class="mt-4 max-w-2xl text-muted">Prix et disponibilités à jour. Le statut de chaque véhicule (disponible, réservé, vendu) est calculé en temps réel.</p>
+</section>
+<section class="wrap pb-24">
+  {% include "storefront/components/banners.html" %}
+  <div class="grid gap-8 lg:grid-cols-[290px_1fr]">
+    <form class="filters" method="get" action="{% url 'storefront:vehicles' %}" aria-label="Filtrer les véhicules"
+          hx-get="{% url 'storefront:vehicles' %}" hx-target="#resultats" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change, submit">
+      <div class="field"><label for="f-marque">Marque</label>
+        <select id="f-marque" name="marque"><option value="">Toutes</option>{% for m in facets.makes %}<option value="{{ m.slug }}"{% if filters.make == m.slug %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="f-modele">Modèle</label>
+        <select id="f-modele" name="modele"><option value="">Tous</option>{% for m in facets.models %}{% if not filters.make or m.make == filters.make %}<option value="{{ m.slug }}"{% if filters.model == m.slug %} selected{% endif %}>{{ m.name }}</option>{% endif %}{% endfor %}</select></div>
+      <fieldset><legend>Prix (€)</legend>
+        <div class="grid grid-cols-2 gap-2"><input name="prix_min" inputmode="numeric" placeholder="Min" aria-label="Prix minimum" value="{{ filters.price_min|default_if_none:'' }}"><input name="prix_max" inputmode="numeric" placeholder="Max" aria-label="Prix maximum" value="{{ filters.price_max|default_if_none:'' }}"></div></fieldset>
+      <fieldset><legend>Année</legend>
+        <div class="grid grid-cols-2 gap-2"><input name="annee_min" inputmode="numeric" placeholder="De" aria-label="Année minimum" value="{{ filters.year_min|default_if_none:'' }}"><input name="annee_max" inputmode="numeric" placeholder="À" aria-label="Année maximum" value="{{ filters.year_max|default_if_none:'' }}"></div></fieldset>
+      <div class="field"><label for="f-km">Kilométrage max.</label><input id="f-km" name="km_max" inputmode="numeric" value="{{ filters.km_max|default_if_none:'' }}"></div>
+      <fieldset><legend>État</legend>
+        <label class="check"><input type="radio" name="etat" value=""{% if not filters.condition %} checked{% endif %}> Tous</label>
+        {% for value, label in choices.condition.items %}<label class="check"><input type="radio" name="etat" value="{{ value }}"{% if filters.condition == value %} checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>
+      <fieldset><legend>Carburant</legend>
+        {% for value, label in choices.fuel.items %}<label class="check"><input type="checkbox" name="carburant" value="{{ value }}"{% if value in filters.fuel %} checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>
+      <fieldset><legend>Boîte de vitesses</legend>
+        {% for value, label in choices.gearbox.items %}<label class="check"><input type="checkbox" name="boite" value="{{ value }}"{% if value in filters.gearbox %} checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>
+      <details class="grid gap-4"><summary class="cursor-pointer text-sm font-semibold text-gold">Plus de critères</summary>
+        <fieldset class="mt-4"><legend>Transmission</legend>
+          {% for value, label in choices.transmission.items %}<label class="check"><input type="checkbox" name="transmission" value="{{ value }}"{% if value in filters.transmission %} checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>
+        <fieldset class="mt-4"><legend>Carrosserie</legend>
+          {% for value, label in choices.body.items %}<label class="check"><input type="checkbox" name="carrosserie" value="{{ value }}"{% if value in filters.body %} checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>
+        <div class="field mt-4"><label for="f-couleur">Couleur</label><select id="f-couleur" name="couleur"><option value="">Toutes</option>{% for c in facets.colors %}<option value="{{ c }}"{% if filters.color|lower == c|lower %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+        <div class="mt-4 grid grid-cols-3 gap-2">
+          <div class="field"><label for="f-ch">Puiss. min (ch)</label><input id="f-ch" name="puissance_min" inputmode="numeric" value="{{ filters.power_min|default_if_none:'' }}"></div>
+          <div class="field"><label for="f-portes">Portes</label><input id="f-portes" name="portes" inputmode="numeric" value="{{ filters.doors|default_if_none:'' }}"></div>
+          <div class="field"><label for="f-places">Places</label><input id="f-places" name="places" inputmode="numeric" value="{{ filters.seats|default_if_none:'' }}"></div>
+        </div>
+        <label class="check mt-4"><input type="checkbox" name="garantie" value="1"{% if filters.warranty %} checked{% endif %}> Avec garantie commerciale</label>
+        {% if features %}<fieldset class="mt-4"><legend>Équipements</legend>
+          {% for f in features %}<label class="check"><input type="checkbox" name="equipement" value="{{ f.slug }}"{% if f.slug in filters.features %} checked{% endif %}> {{ f.name }}</label>{% endfor %}</fieldset>{% endif %}
+      </details>
+      <input type="hidden" name="tri" value="{{ filters.sort }}">
+      <div class="flex gap-2"><button class="btn btn-sm" type="submit">Filtrer</button><a class="btn btn-ghost btn-sm" href="{% url 'storefront:vehicles' %}">Effacer</a></div>
+    </form>
+{% partialdef results inline %}
+    <div id="resultats" aria-live="polite">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <p class="text-sm text-muted"><strong class="text-cream">{{ page.paginator.count }}</strong> véhicule{{ page.paginator.count|pluralize }}</p>
+        <form method="get" action="{% url 'storefront:vehicles' %}" class="flex items-center gap-2 text-sm" hx-get="{% url 'storefront:vehicles' %}" hx-target="#resultats" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change" hx-include=".filters">
+          <label for="f-tri" class="text-muted">Trier par</label>
+          <select id="f-tri" name="tri" class="rounded-lg border border-line bg-ink-3 px-3 py-2">
+            {% for key in sorts %}<option value="{{ key }}"{% if filters.sort == key %} selected{% endif %}>{% if key == "pertinence" %}Pertinence{% elif key == "prix-croissant" %}Prix croissant{% elif key == "prix-decroissant" %}Prix décroissant{% elif key == "annee" %}Année{% elif key == "kilometrage" %}Kilométrage{% else %}Nouveautés{% endif %}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn btn-sm" type="submit">OK</button></noscript>
+        </form>
+      </div>
+      {% if tiles %}
+      <div class="tile-grid">{% for tile in tiles %}{% include "storefront/components/vehicle_tile.html" %}{% endfor %}</div>
+      {% include "storefront/components/pagination.html" %}
+      {% else %}
+      <div class="card text-center">
+        <p class="display text-2xl">Aucun véhicule ne correspond.</p>
+        <p class="mt-2 text-muted">Élargissez vos critères, ou décrivez-nous le véhicule recherché : nous pouvons le faire venir de France.</p>
+        <a class="btn mt-6" href="{% url 'storefront:contact' %}?sujet=vehicule">Présenter ma recherche <span aria-hidden="true">↗</span></a>
+      </div>
+      {% endif %}
+    </div>
+{% endpartialdef %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{{ product.title }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:parts' %}">Pièces</a> · {{ product.sku }}</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(1.8rem,3.6vw,3rem)]">{{ product.title }}</h1>
+  <p class="flex flex-wrap gap-2"><span class="badge">{{ card.condition_label }}</span><span class="badge">{% if card.tracking == "SERIAL" %}Unité{% else %}Vrac{% endif %}</span>{% if stock %}<span class="badge">Disponible {{ stock.available }}</span>{% endif %}</p>
+</div>
+<div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+  <div class="grid content-start gap-6">
+    {% include "backoffice/components/images.html" %}
+    <form class="card grid gap-5 md:grid-cols-2" method="post" novalidate>{% csrf_token %}
+      <h2 class="text-lg font-bold md:col-span-2">Fiche</h2>
+      <input type="hidden" name="version" value="{{ detail.version }}"><input type="hidden" name="product_version" value="{{ product.version }}">
+      {% include "backoffice/components/fields.html" %}
+      {% if perms.catalog.change_product %}<div class="md:col-span-2"><button class="btn" type="submit">Enregistrer</button></div>{% endif %}
+    </form>
+    <section class="card" id="compatibilites">
+      <h2 class="mb-3 text-lg font-bold">Compatibilités</h2>
+      <table class="data-table"><tbody>
+        {% for fit in detail.fitments %}<tr><td>{{ fit.configuration.full_label }}{% if fit.notes %}<br><span class="text-xs text-muted">{{ fit.notes }}</span>{% endif %}</td><td><span class="badge{% if fit.status == 'CONFIRMED' %} badge-ok{% elif fit.status == 'INDICATIVE' %} badge-gold{% endif %}">{{ fit.status_label }}</span>{% if fit.source %}<br><span class="text-xs text-muted">{{ fit.source }}{% if fit.verified_at %}, {{ fit.verified_at|date:"d/m/Y" }}{% endif %}</span>{% endif %}</td><td>{% if can_fitments %}<form method="post" action="{% url 'backoffice:part_fitment_remove' detail.card.id fit.id %}">{% csrf_token %}<button class="text-xs text-danger" type="submit" aria-label="Supprimer">✕</button></form>{% endif %}</td></tr>{% empty %}<tr><td class="text-muted">Aucune compatibilité.</td></tr>{% endfor %}
+      </tbody></table>
+      {% if can_fitments %}<form class="mt-4 grid gap-3 md:grid-cols-2" method="post" action="{% url 'backoffice:part_fitment_add' detail.card.id %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=fitment_form %}<div class="md:col-span-2"><button class="btn btn-ghost btn-sm" type="submit">Enregistrer la compatibilité</button></div></form>{% endif %}
+    </section>
+  </div>
+  <div class="grid content-start gap-6">
+    {% include "backoffice/components/publication.html" %}
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Références</h2>
+      <ul class="grid gap-2 text-sm">{% for ref in detail.references %}<li class="flex items-center justify-between gap-3"><span><span class="text-muted">{{ ref.kind_label }}</span> <span class="font-mono">{{ ref.value }}</span></span>{% if perms.catalog.change_product %}<form method="post" action="{% url 'backoffice:part_reference_remove' detail.card.id ref.id %}">{% csrf_token %}<button class="text-xs text-danger" type="submit" aria-label="Supprimer">✕</button></form>{% endif %}</li>{% empty %}<li class="text-muted">Aucune référence.</li>{% endfor %}</ul>
+      {% if perms.catalog.change_product %}<form class="mt-4 grid gap-3" method="post" action="{% url 'backoffice:part_reference_add' detail.card.id %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=reference_form %}<button class="btn btn-ghost btn-sm justify-self-start" type="submit">Ajouter</button></form>{% endif %}
+    </section>
+    {% if perms.inventory.view_stock %}<a class="btn btn-ghost btn-sm justify-self-start" href="{% url 'backoffice:stock_product' product.id %}">Stock et mouvements →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

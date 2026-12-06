@@ -1,0 +1,47 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}{{ supplier.name }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:suppliers' %}">Fournisseurs</a></p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">{{ supplier.name }}</h1>
+  <span class="badge{% if supplier.is_active %} badge-ok{% endif %}">{% if supplier.is_active %}Actif{% else %}Inactif{% endif %}</span>
+</div>
+<p class="mt-2 text-sm text-muted">{{ supplier.type_label }}{% if supplier.siret %} · SIRET {{ supplier.siret }}{% endif %}{% if supplier.email %} · {{ supplier.email }}{% endif %}{% if supplier.phone %} · {{ supplier.phone }}{% endif %}</p>
+<div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+  <div class="grid content-start gap-6">
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Offres (catalogue fournisseur)</h2>
+      <div class="overflow-x-auto"><table class="data-table">
+        <thead><tr><th scope="col">Article</th><th scope="col">Réf. fournisseur</th><th scope="col" class="text-right">Prix</th><th scope="col">Délai</th><th scope="col">Disponibilité</th><th scope="col">Vérifiée le</th>{% if perms.procurement.manage_suppliers %}<th scope="col"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
+        <tbody>{% for o, p in offers %}<tr>
+          <td>{{ p.title|default:"?" }}<br><span class="font-mono text-xs text-muted">{{ p.sku }}</span></td>
+          <td class="font-mono text-sm">{{ o.supplier_reference }}</td>
+          <td class="text-right whitespace-nowrap">{{ o.purchase_price|amount:2 }} {{ o.currency }}</td>
+          <td class="text-sm">{% if o.lead_time_days is not None %}{{ o.lead_time_days }} j{% else %}—{% endif %}</td>
+          <td class="text-sm">{{ o.availability_label }}</td>
+          <td class="whitespace-nowrap text-sm">{{ o.checked_at|date:"d/m/Y" }}</td>
+          {% if perms.procurement.manage_suppliers %}<td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete-offer"><input type="hidden" name="offer_id" value="{{ o.id }}"><button class="btn btn-ghost btn-sm text-danger" type="submit">Supprimer</button></form></td>{% endif %}
+        </tr>{% empty %}<tr><td colspan="7" class="py-8 text-center text-muted">Aucune offre.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if perms.procurement.manage_suppliers %}
+      <form class="mt-5 grid gap-3 md:grid-cols-4" method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="offer">
+        {% include "backoffice/components/fields.html" with form=offer_form %}
+        <div class="self-end"><button class="btn btn-ghost btn-sm" type="submit">Enregistrer l'offre</button></div>
+      </form>
+      {% endif %}
+    </section>
+    <section class="card">
+      <h2 class="mb-3 text-lg font-bold">Dernières commandes</h2>
+      <ul class="grid gap-2 text-sm">{% for o in orders %}<li><a class="font-semibold hover:text-gold" href="{% url 'backoffice:purchase_order' o.id %}">{{ o.number|default:"Brouillon" }}</a> · {{ o.created_at|date:"d/m/Y" }} · <span class="badge">{{ o.status_label }}</span></li>{% empty %}<li class="text-muted">Aucune commande.</li>{% endfor %}</ul>
+    </section>
+  </div>
+  <form class="card grid content-start gap-3" method="post">{% csrf_token %}
+    <h2 class="text-lg font-bold">Fiche fournisseur</h2>
+    <input type="hidden" name="action" value="save"><input type="hidden" name="version" value="{{ supplier.version }}">
+    {% include "backoffice/components/fields.html" %}
+    {% if perms.procurement.manage_suppliers %}<div><button class="btn btn-sm" type="submit">Enregistrer</button></div>{% endif %}
+  </form>
+</div>
+{% endblock %}

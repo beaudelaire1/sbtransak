@@ -1,0 +1,57 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}{{ inquiry.subject }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:inquiries' %}">Demandes</a> · {{ inquiry.kind_label }} · {{ inquiry.channel_label }}</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <h1 class="display text-[clamp(1.8rem,3.6vw,3rem)]">{{ inquiry.subject }}</h1>
+  <p class="flex flex-wrap gap-2"><span class="badge{% if inquiry.status == 'NEW' %} badge-gold{% elif inquiry.status == 'CLOSED' %} badge-ok{% endif %}">{{ inquiry.status_label }}</span>{% if inquiry.escalated_at %}<span class="badge badge-gold">En retard depuis le {{ inquiry.escalated_at|date:"d/m H:i" }}</span>{% endif %}{% if inquiry.outcome_label %}<span class="badge">{{ inquiry.outcome_label }}</span>{% endif %}</p>
+</div>
+<div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Message</h2>
+      <p class="text-sm text-muted">Reçue le {{ inquiry.created_at|date:"d/m/Y à H:i" }}{% if deadline %} · réponse attendue avant le {{ deadline|date:"d/m/Y à H:i" }}{% endif %}{% if inquiry.first_response_at %} · première réponse le {{ inquiry.first_response_at|date:"d/m/Y à H:i" }}{% endif %}</p>
+      <p class="whitespace-pre-line">{{ inquiry.message|default:"Rappel demandé, sans message." }}</p>
+      {% if product %}<p class="text-sm">Produit concerné : <strong>{{ product.title }}</strong> <span class="text-muted">({{ product.sku }}, {{ product.price.effective_price|euros }})</span></p>{% endif %}
+    </section>
+    <section class="card grid gap-4">
+      <h2 class="text-lg font-bold">Échanges</h2>
+      {% for it in interactions %}<article class="border-b border-line pb-3"><p class="text-xs text-muted">{{ it.occurred_at|date:"d/m/Y H:i" }} · {{ it.kind_label }} · {{ it.author }}</p><p class="whitespace-pre-line text-sm">{{ it.content }}</p></article>{% empty %}<p class="text-sm text-muted">Aucun échange enregistré.</p>{% endfor %}
+      {% if perms.crm.change_inquiry and inquiry.status != "CLOSED" %}
+      <form class="grid gap-3" method="post" action="{% url 'backoffice:inquiry_action' inquiry.id 'interaction' %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=interaction_form %}<button class="btn btn-sm justify-self-start" type="submit">Enregistrer l'échange</button></form>
+      {% endif %}
+    </section>
+    <section class="card"><h2 class="mb-3 text-lg font-bold">Historique</h2>{% include "backoffice/components/history.html" %}</section>
+  </div>
+  <div class="grid content-start gap-6">
+    <section class="card grid gap-2">
+      <h2 class="text-lg font-bold">Contact</h2>
+      <p class="font-semibold">{{ inquiry.party_name }}</p>
+      {% if inquiry.party_phone %}<p><a class="hover:text-gold" href="tel:{{ inquiry.party_phone }}">{{ inquiry.party_phone }}</a></p>{% endif %}
+      {% if inquiry.party_email %}<p><a class="hover:text-gold" href="mailto:{{ inquiry.party_email }}">{{ inquiry.party_email }}</a></p>{% endif %}
+    </section>
+    {% if perms.crm.change_inquiry and inquiry.status != "CLOSED" %}
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Attribution</h2>
+      <p class="text-sm">{% if inquiry.assigned_to %}Suivie par <strong>{{ inquiry.assigned_to }}</strong>.{% else %}Personne ne suit encore cette demande.{% endif %}</p>
+      {% if is_manager %}
+      <form class="grid gap-3" method="post" action="{% url 'backoffice:inquiry_action' inquiry.id 'attribuer' %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=assign_form %}<button class="btn btn-ghost btn-sm justify-self-start" type="submit">Attribuer</button></form>
+      {% elif inquiry.assigned_to_id != user.pk %}
+      <form method="post" action="{% url 'backoffice:inquiry_action' inquiry.id 'prendre' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Prendre en charge</button></form>
+      {% endif %}
+    </section>
+    {% if perms.crm.manage_leads and not inquiry.lead_id %}
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Convertir en prospect</h2>
+      <form class="grid gap-3" method="post" action="{% url 'backoffice:inquiry_action' inquiry.id 'convertir' %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=lead_form %}<button class="btn btn-sm justify-self-start" type="submit">Créer le prospect</button></form>
+    </section>
+    {% endif %}
+    <section class="card grid gap-3">
+      <h2 class="text-lg font-bold">Clore la demande</h2>
+      <form class="grid gap-3" method="post" action="{% url 'backoffice:inquiry_action' inquiry.id 'clore' %}">{% csrf_token %}{% include "backoffice/components/fields.html" with form=close_form %}<button class="btn btn-ghost btn-sm justify-self-start" type="submit">Clore</button></form>
+    </section>
+    {% endif %}
+    {% if inquiry.lead_id %}<a class="btn btn-ghost btn-sm justify-self-start" href="{% url 'backoffice:lead_detail' inquiry.lead_id %}">Voir le prospect →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

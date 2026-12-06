@@ -1,0 +1,5 @@
+{% if image %}<picture>
+  {% if image.avif_srcset %}<source type="image/avif" srcset="{{ image.avif_srcset }}" sizes="{{ sizes|default:'(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw' }}">{% endif %}
+  {% if image.webp_srcset %}<source type="image/webp" srcset="{{ image.webp_srcset }}" sizes="{{ sizes|default:'(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw' }}">{% endif %}
+  <img class="{{ class|default:'h-full w-full object-cover' }}" src="{{ image.url }}" alt="{{ image.alt|default:alt }}" {% if eager %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+</picture>{% else %}<div class="grid h-full w-full place-items-center bg-ink-3 text-sm text-muted" role="img" aria-label="Photo à venir">Photo à venir</div>{% endif %}

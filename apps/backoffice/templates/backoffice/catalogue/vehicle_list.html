@@ -1,0 +1,32 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Véhicules{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div><p class="kicker">Catalogue</p><h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Véhicules</h1></div>
+  <div class="flex flex-wrap gap-2"><a class="btn btn-ghost btn-sm" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}export=xlsx">{% icon "download" %} Exporter (Excel)</a>{% if perms.catalog.change_product %}<a class="btn btn-sm" href="{% url 'backoffice:vehicle_create' %}">Nouveau véhicule</a>{% endif %}</div>
+</div>
+<form class="mt-6 flex flex-wrap items-end gap-3" method="get" role="search">
+  <div class="field"><label for="q">Recherche</label><input id="q" name="q" value="{{ q }}" placeholder="Titre, référence, VIN, immatriculation"></div>
+  <div class="field"><label for="cycle">Cycle</label><select id="cycle" name="cycle"><option value="">Tous</option>{% for v, l in lifecycles %}<option value="{{ v }}"{% if v == lifecycle %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="statut">Publication</label><select id="statut" name="statut"><option value="">Toutes</option>{% for v, l in statuses %}<option value="{{ v }}"{% if v == status %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <button class="btn btn-ghost btn-sm" type="submit">Filtrer</button>
+</form>
+<div class="mt-6 overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th scope="col">Véhicule</th><th scope="col">Réf.</th><th scope="col">Prix</th><th scope="col">Cycle</th><th scope="col">Stock</th><th scope="col">Publication</th></tr></thead>
+    <tbody>
+    {% for card, v, stock in rows %}
+      <tr>
+        <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:vehicle_detail' v.pk %}">{{ card.title }}</a><br><span class="text-xs text-muted">{{ card.year|default:"" }} · {% if card.mileage_km is not None %}{{ card.mileage_km|number }} km{% endif %}</span></td>
+        <td class="whitespace-nowrap font-mono text-xs">{{ v.product.sku }}</td>
+        <td class="whitespace-nowrap">{{ card.effective_price|euros }}{% if card.discount %}<br><span class="text-xs text-muted line-through">{{ card.list_price|euros }}</span>{% endif %}</td>
+        <td><span class="badge{% if card.lifecycle == 'READY' %} badge-ok{% elif card.lifecycle == 'PREPARATION' %} badge-gold{% endif %}">{{ v.get_status_display }}</span></td>
+        <td>{% if stock %}{{ stock.on_hand }}{% if stock.allocated %} <span class="text-xs text-muted">(réservé)</span>{% endif %}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td><span class="badge{% if v.product.status == 'PUBLISHED' %} badge-ok{% endif %}">{{ v.product.get_status_display }}</span></td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun véhicule.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

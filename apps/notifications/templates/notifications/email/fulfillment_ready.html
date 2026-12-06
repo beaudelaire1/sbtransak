@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block title %}Votre commande est prête{% endblock %}
+{% block preheader %}Votre commande {{ number }} est prête{% if method == "DELIVERY" %} à être livrée{% else %} : vous pouvez venir la retirer{% endif %}.{% endblock %}
+{% block kicker_row %}{% with kicker="Commande "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Bonne nouvelle {{ customer_name }},<br><span style="color:#D6A53A;">votre commande est prête.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">{% if method == "DELIVERY" %}Nous vous contactons pour convenir de la livraison.{% else %}Vous pouvez venir la retirer en agence{% if business.address %}, {{ business.address }}{% endif %}{% if business.opening_hours %}, aux heures d'ouverture{% endif %}. Pensez à vous munir d'une pièce d'identité.{% endif %}</p>
+{% include "notifications/email/_summary.html" %}
+{% if business.opening_hours %}{% include "emails/_quote.html" with text=business.opening_hours %}{% endif %}
+{% if balance %}<p style="margin:0 0 16px 0;">Reste à régler à la remise : <strong style="color:#F3F1EC;">{{ balance }}</strong>.</p>{% endif %}
+{% endblock %}

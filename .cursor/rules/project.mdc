@@ -1,0 +1,17 @@
+---
+description: Règles du projet SB Transak Guyane
+alwaysApply: true
+---
+
+- Lire ARCHITECTURE.md et SPEC.md avant toute modification. Répondre et documenter en français.
+- Monolithe modulaire : un module n'importe d'un autre module que `apps.<module>.api` (core excepté).
+  Respecter le graphe d'ARCHITECTURE.md §4.2 ; clés étrangères déclarées par chaîne.
+- Toute écriture métier passe par un cas d'usage `@use_case(permission=…, audit=…)` dans `services/`.
+- Effets différés (e-mails, appels externes) : événement versionné via `ctx.emit()` et gestionnaire
+  `@subscribe("module.evenement.v1")` dans `handlers.py`. Aucun récepteur de signal hors de core.
+- Statuts : `domain/states.py` + `transition_to()` uniquement, `CheckConstraint` sur la colonne.
+- Argent : `core.money.Money`, Decimal, `numeric(12,2)` ; jamais de float ni de calcul en JavaScript.
+- Une décision métier non tranchée (SPEC §4) se protège par `core.api.require_gate("D-xx")`.
+- Interface : rendu serveur, htmx 2, Alpine build CSP (composants dans `static/js/app.js`),
+  aucun script ni style en ligne. Fragments par *template partials* de Django 6.
+- Avant de proposer un changement : `ruff check .`, `lint-imports`, `pytest`.

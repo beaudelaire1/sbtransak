@@ -1,0 +1,7 @@
+{% if page.has_other_pages %}
+<nav class="mt-12 flex flex-wrap items-center justify-center gap-2" aria-label="Pagination">
+  {% if page.has_previous %}<a class="btn btn-ghost btn-sm" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page.previous_page_number }}" rel="prev">← Précédente</a>{% endif %}
+  <span class="px-4 text-sm text-muted">Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page.next_page_number }}" rel="next">Suivante →</a>{% endif %}
+</nav>
+{% endif %}

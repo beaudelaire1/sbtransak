@@ -1,0 +1,32 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Inventaire · {{ count.label }}{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:counts' %}">Inventaires</a></p>
+<div class="flex flex-wrap items-end justify-between gap-4"><h1 class="display text-[clamp(2rem,4vw,3.25rem)]">{{ count.label }}</h1><span class="badge{% if count.status == 'OPEN' %} badge-gold{% elif count.status == 'VALIDATED' %} badge-ok{% endif %}">{{ count.get_status_display }}</span></div>
+<div class="mt-6 flex flex-wrap items-end gap-3">
+  <a class="btn btn-ghost btn-sm" href="?export=xlsx">{% icon "download" %} Feuille de comptage (Excel)</a>
+  {% if count.status == "OPEN" and can_edit %}
+  <form class="flex flex-wrap items-end gap-3" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <div class="field"><label for="count-file">Feuille remplie (.xlsx ou CSV)</label><input class="form-control" id="count-file" type="file" name="file" accept=".xlsx,.csv" required></div>
+    <button class="btn btn-sm" type="submit" name="action" value="import">{% icon "arrow-up" %} Importer les quantités</button>
+  </form>
+  {% endif %}
+</div>
+<p class="mt-2 text-sm text-muted">Téléchargez la feuille, remplissez la colonne « quantite_comptee » sans toucher à « reference_interne », puis importez-la. Les quantités s'inscrivent dans le comptage ci-dessous ; rien n'est ajusté avant la validation.</p>
+<form class="mt-6" method="post">{% csrf_token %}
+  <div class="overflow-x-auto"><table class="data-table">
+    <thead><tr><th scope="col">Produit</th><th scope="col">Attendu</th><th scope="col">Compté</th><th scope="col">Écart</th></tr></thead>
+    <tbody>{% for line, p, diff in rows %}<tr><td>{{ p.title|default:"?" }}<br><span class="font-mono text-xs text-muted">{{ p.sku }}</span></td><td>{{ line.expected }}</td>
+      <td>{% if count.status == "OPEN" and can_edit %}<label class="sr-only" for="line-{{ line.pk }}">Quantité comptée</label><input id="line-{{ line.pk }}" class="form-control w-24" name="line-{{ line.pk }}" inputmode="numeric" value="{{ line.counted|default_if_none:'' }}">{% else %}{{ line.counted|default_if_none:"—" }}{% endif %}</td>
+      <td>{% if diff %}<span class="font-semibold {% if diff < 0 %}text-danger{% else %}text-gold{% endif %}">{% if diff > 0 %}+{% endif %}{{ diff }}</span>{% elif diff == 0 %}<span class="text-muted">0</span>{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if count.status == "OPEN" and can_edit %}
+  <div class="mt-5 flex flex-wrap items-end gap-3">
+    <button class="btn btn-ghost btn-sm" type="submit" name="action" value="save">Enregistrer le comptage</button>
+    <div class="field"><label for="comment">Commentaire de validation</label><input id="comment" name="comment"></div>
+    <button class="btn btn-sm" type="submit" name="action" value="validate">Valider et ajuster le stock</button>
+    <button class="btn btn-ghost btn-sm text-danger" type="submit" name="action" value="cancel">Annuler l'inventaire</button>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

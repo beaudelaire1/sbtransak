@@ -1,0 +1,15 @@
+{% autoescape off %}Bonjour {{ customer_name }},
+
+Nous avons bien reçu votre commande {{ number }}. Un conseiller la vérifie et vous la confirme rapidement.
+Les articles vous sont réservés jusqu'au {{ hold_until }}.
+{% for l in lines %}
+- {{ l.label }}{% if l.quantity > 1 %} × {{ l.quantity }}{% endif %} : {{ l.amount }}{% endfor %}
+{% for label, value in totals %}
+{{ label }} : {{ value }}{% endfor %}
+
+Rien n'est encore à régler. Suivre ma commande : {{ order_url }}
+
+À très bientôt,
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

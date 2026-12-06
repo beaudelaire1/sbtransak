@@ -1,0 +1,1 @@
+<p class="price">{% if card.discount %}<span class="price-old"><span class="sr-only">Prix catalogue </span>{{ card.list_price|euros }}</span> {% endif %}<span class="price-now">{% if card.discount %}<span class="sr-only">Prix remisé </span>{% endif %}{{ card.effective_price|euros }}</span></p>

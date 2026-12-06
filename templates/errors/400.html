@@ -1,0 +1,12 @@
+{% extends "layouts/public.html" %}
+{% block title %}Requête invalide — {{ business.trade_name }}{% endblock %}
+{% block content %}
+<section class="section grid min-h-[70vh] place-items-center pt-40 text-center">
+  <div class="wrap">
+    <p class="display text-[clamp(5rem,18vw,12rem)] text-gold">400</p>
+    <h1 class="display mt-2 text-4xl">Requête invalide</h1>
+    <p class="mx-auto mt-4 max-w-md text-muted">La requête envoyée n'a pas pu être traitée.</p>
+    <a class="btn mt-8" href="/">Retour à l'accueil</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% for banner in banners %}
+<aside class="banner" aria-label="{{ banner.title }}">
+  {% if banner.image_url %}<img class="banner-img" src="{{ banner.image_url }}" alt="" loading="lazy">{% endif %}
+  <div><p class="display text-2xl">{{ banner.title }}</p>{% if banner.text %}<p class="mt-1 text-muted">{{ banner.text }}</p>{% endif %}</div>
+  {% if banner.link %}<a class="btn btn-sm" href="{{ banner.link }}">Découvrir <span aria-hidden="true">↗</span></a>{% endif %}
+</aside>
+{% endfor %}

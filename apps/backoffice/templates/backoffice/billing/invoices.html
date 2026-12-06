@@ -1,0 +1,29 @@
+{% extends "layouts/gestion.html" %}
+{% load sbt %}
+{% block title %}Factures et avoirs{% endblock %}
+{% block content %}
+<p class="kicker">Facturation</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Factures et avoirs</h1>
+{% include "backoffice/components/tabs.html" %}
+{% if problems %}<div class="card mt-5 border-gold/50"><h2 class="font-bold">Émission bloquée</h2><ul class="mt-2 list-disc pl-5 text-sm">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul><p class="mt-2 text-xs text-muted">Les brouillons restent préparables. <a class="font-semibold hover:text-gold" href="{% url 'backoffice:settings' %}">Paramètres et décisions</a></p></div>{% endif %}
+<form class="mt-5 flex flex-wrap items-end gap-3" method="get">
+  <div class="field"><label for="q">Recherche</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Numéro, commande, client"></div>
+  <div class="field"><label for="type">Type</label><select class="form-control" id="type" name="type">{% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="statut">Statut</label><select class="form-control" id="statut" name="statut">{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm" type="submit">Filtrer</button>
+  <a class="btn btn-ghost btn-sm" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}export=xlsx">{% icon "download" %} Exporter (Excel)</a>
+</form>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Document</th><th scope="col">Type</th><th scope="col">Client</th><th scope="col">Commande</th><th scope="col">Émis le</th><th scope="col" class="text-right">Total TTC</th><th scope="col">Statut</th></tr></thead>
+  <tbody>{% for i in page.object_list %}<tr>
+    <td><a class="font-semibold hover:text-gold" href="{% url 'backoffice:invoice' i.id %}">{{ i.number|default:"Brouillon" }}</a></td>
+    <td class="text-sm">{{ i.kind_label }}</td>
+    <td><a class="hover:text-gold" href="{% url 'backoffice:customer' i.customer_id %}">{{ i.customer_name }}</a></td>
+    <td><a class="hover:text-gold" href="{% url 'backoffice:order' i.order_id %}">{{ i.order_number }}</a></td>
+    <td class="text-sm whitespace-nowrap">{{ i.issue_date|date:"d/m/Y"|default:"—" }}</td>
+    <td class="text-right whitespace-nowrap">{% if i.kind == "CREDIT_NOTE" %}−{% endif %}{{ i.total|euros:"2" }}</td>
+    <td><span class="badge{% if i.status == 'ISSUED' %} badge-ok{% elif i.status == 'DRAFT' %} badge-gold{% endif %}">{{ i.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="7" class="py-10 text-center text-muted">Aucun document.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

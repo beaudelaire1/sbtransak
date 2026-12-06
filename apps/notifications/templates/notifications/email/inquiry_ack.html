@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% comment %}Adresse non vérifiée : texte fixe uniquement, aucune saisie du formulaire n'est recopiée (relais de spam).{% endcomment %}
+{% block title %}Demande bien reçue{% endblock %}
+{% block preheader %}Votre demande ({{ kind_label|lower }}) est entre de bonnes mains. Nous revenons vers vous rapidement.{% endblock %}
+{% block heading %}Merci,<br><span style="color:#D6A53A;">votre demande est bien reçue.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Un membre de l'équipe l'étudie et vous recontacte rapidement{% if business.phones %}, par téléphone ou par e-mail{% endif %}. Les prix, disponibilités et modalités sont toujours confirmés avec vous avant tout engagement.</p>
+<p style="margin:0 0 16px 0;font-size:13px;color:#8D8A84;">Vous n'êtes pas à l'origine de cette demande ? Ignorez simplement ce message : aucune suite ne lui sera donnée sans votre accord.</p>
+{% if business.phones %}<p style="margin:0 0 8px 0;">Une urgence ? Appelez-nous au <a href="tel:{{ business.phones.0|cut:' ' }}" style="color:#F0D384;text-decoration:none;font-weight:700;">{{ business.phones.0 }}</a>.</p>{% endif %}
+{% endblock %}
+{% block cta_row %}{% with cta_url=site_url cta_label="Découvrir nos véhicules" %}{{ block.super }}{% endwith %}{% endblock %}

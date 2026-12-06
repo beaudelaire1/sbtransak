@@ -1,0 +1,24 @@
+{% extends "layouts/account.html" %}
+{% block title %}Profil — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display text-[clamp(2.4rem,5vw,4rem)]">Profil et alertes</h1>
+<div class="mt-8 grid gap-6 xl:grid-cols-2">
+  <form method="post" class="card grid content-start gap-4" novalidate>
+    {% csrf_token %}<input type="hidden" name="form" value="profile">
+    <h2 class="text-lg font-bold">Coordonnées</h2>
+    {% if form.non_field_errors %}<div role="alert" class="text-[var(--color-danger)]">{{ form.non_field_errors }}</div>{% endif %}
+    {{ form.version }}
+    {% for field in form.visible_fields %}{% include "components/field.html" %}{% endfor %}
+    <p class="text-xs text-muted">E-mail : {{ user.email }} (modifiable dans <a class="underline hover:text-gold" href="{% url 'account:security' %}">Sécurité</a>).{% if customer.siret %} SIRET {{ customer.siret }}.{% endif %}</p>
+    <button class="btn justify-self-start" type="submit">Enregistrer</button>
+  </form>
+  <form method="post" class="card grid content-start gap-4">
+    {% csrf_token %}<input type="hidden" name="form" value="alerts">
+    <h2 class="text-lg font-bold">Alertes et communications</h2>
+    {% for field in alerts %}<label class="flex items-start gap-3 text-sm">{{ field }} <span>{{ field.label }}</span></label>{% endfor %}
+    <p class="text-xs text-muted">Chaque choix est enregistré avec sa date et le texte ci-dessus.</p>
+    <button class="btn btn-ghost justify-self-start" type="submit">Enregistrer mes choix</button>
+  </form>
+</div>
+{% endblock %}

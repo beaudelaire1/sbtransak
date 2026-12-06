@@ -1,0 +1,39 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="kicker">Gestion</p>
+    <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Notifications</h1>
+  </div>
+  {% if items %}
+  <form method="post" action="{% url 'backoffice:notifications_read_all' %}">{% csrf_token %}
+    <button class="btn btn-ghost btn-sm" type="submit">Tout marquer comme lu</button>
+  </form>
+  {% endif %}
+</div>
+<ul class="mt-8 grid gap-3" aria-live="polite">
+  {% for n in items %}
+{% partialdef notification-item inline %}
+  <li id="notification-{{ n.id }}" class="card !p-5 flex flex-wrap items-start justify-between gap-4 {% if n.is_read %}opacity-60{% else %}border-gold/40{% endif %}">
+    <div class="max-w-3xl">
+      <p class="font-semibold">{% if n.level == "ALERT" %}<span class="badge mr-2 border-danger/60 text-danger">Alerte</span>{% elif n.level == "ACTION" and not n.is_read %}<span class="badge badge-gold mr-2">À traiter</span>{% endif %}{{ n.title }}</p>
+      {% if n.body %}<p class="mt-1 text-sm text-muted">{{ n.body }}</p>{% endif %}
+      <p class="mt-2 text-xs text-muted">{{ n.created_at|date:"d/m/Y H:i" }}{% if n.is_read %} · lue{% endif %}</p>
+    </div>
+    <div class="flex gap-2">
+      {% if n.link %}<a class="btn btn-ghost btn-sm" href="{{ n.link }}">Ouvrir</a>{% endif %}
+      {% if not n.is_read %}
+      <form method="post" action="{% url 'backoffice:notification_read' n.id %}"
+            hx-post="{% url 'backoffice:notification_read' n.id %}" hx-target="#notification-{{ n.id }}" hx-swap="outerHTML">{% csrf_token %}
+        <button class="btn btn-sm" type="submit">Marquer comme lue</button>
+      </form>
+      {% endif %}
+    </div>
+  </li>
+{% endpartialdef %}
+  {% empty %}
+  <li class="card text-center text-muted">Aucune notification pour le moment.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

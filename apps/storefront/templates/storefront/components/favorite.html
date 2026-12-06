@@ -1,0 +1,9 @@
+{% if user.is_authenticated %}
+<form method="post" action="{% url 'account:favorite' %}" class="justify-self-start">
+  {% csrf_token %}<input type="hidden" name="sku" value="{{ product.sku }}"><input type="hidden" name="next" value="{{ request.path }}">
+  <input type="hidden" name="action" value="{% if is_favorite %}remove{% else %}add{% endif %}">
+  <button class="text-sm text-muted underline-offset-4 hover:text-gold hover:underline" type="submit" aria-pressed="{{ is_favorite|yesno:'true,false' }}">{% if is_favorite %}★ Dans mes favoris (retirer){% else %}☆ Ajouter à mes favoris{% endif %}</button>
+</form>
+{% else %}
+<a class="justify-self-start text-sm text-muted hover:text-gold" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">☆ Connectez-vous pour suivre ce produit</a>
+{% endif %}

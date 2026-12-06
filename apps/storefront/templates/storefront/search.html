@@ -1,0 +1,21 @@
+{% extends "layouts/public.html" %}
+{% block title %}{% if results.query %}« {{ results.query }} » — {% endif %}Recherche — {{ business.trade_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="wrap page-head">
+  <p class="kicker">Recherche</p>
+  <form class="flex flex-wrap gap-3" method="get" action="{% url 'storefront:search' %}" role="search">
+    <label class="sr-only" for="q">Rechercher un véhicule, une pièce ou une référence</label>
+    <input id="q" class="min-w-0 flex-1 rounded-xl border border-line bg-ink-3 px-5 py-4 text-lg" type="search" name="q" value="{{ results.query }}" placeholder="Modèle, pièce, référence OEM…" maxlength="100" autofocus>
+    <button class="btn" type="submit">Rechercher</button>
+  </form>
+</section>
+<section class="wrap pb-24">
+  {% if results.query %}
+  <p class="mb-8 text-muted"><strong class="text-cream">{{ results.total }}</strong> résultat{{ results.total|pluralize }} pour « {{ results.query }} »</p>
+  {% if results.vehicles %}<h2 class="display mb-6 text-3xl">Véhicules</h2><div class="tile-grid mb-16">{% for tile in results.vehicles %}{% include "storefront/components/vehicle_tile.html" %}{% endfor %}</div>{% endif %}
+  {% if results.parts %}<h2 class="display mb-6 text-3xl">Pièces</h2><div class="tile-grid lg:grid-cols-4">{% for tile in results.parts %}{% include "storefront/components/part_tile.html" %}{% endfor %}</div>{% endif %}
+  {% if not results.total %}<div class="card text-center"><p class="display text-2xl">Rien trouvé pour cette recherche.</p><p class="mt-2 text-muted">Vérifiez l'orthographe, essayez une référence, ou confiez-nous votre recherche.</p><a class="btn mt-6" href="{% url 'storefront:contact' %}">Nous demander <span aria-hidden="true">↗</span></a></div>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

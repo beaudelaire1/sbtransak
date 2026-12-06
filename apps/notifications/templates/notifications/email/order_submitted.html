@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block title %}Commande {{ number }} reçue{% endblock %}
+{% block preheader %}Nous avons bien reçu votre commande {{ number }} : un conseiller la confirme rapidement.{% endblock %}
+{% block kicker_row %}{% with kicker="Commande "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Merci {{ customer_name }},<br><span style="color:#D6A53A;">votre commande est bien reçue.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Un conseiller vérifie votre commande et vous la confirme rapidement. Les articles vous sont réservés jusqu'au <strong style="color:#F3F1EC;">{{ hold_until }}</strong>.</p>
+{% include "notifications/email/_summary.html" %}
+<p style="margin:0 0 16px 0;">Rien n'est encore à régler : vous recevrez la confirmation, puis un message quand votre commande sera prête à être retirée en agence.</p>
+{% endblock %}
+{% block cta_row %}{% with cta_url=order_url cta_label="Suivre ma commande" %}{{ block.super }}{% endwith %}{% endblock %}

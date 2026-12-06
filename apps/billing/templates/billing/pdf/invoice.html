@@ -1,0 +1,27 @@
+{% extends "pdf/base.html" %}
+{% block title %}{{ invoice.get_kind_display }} {{ invoice.number }}{% endblock %}
+{% block heading %}<h1>{{ invoice.get_kind_display }}</h1><div><strong>{{ invoice.number }}</strong></div><div class="muted small">émise le {{ invoice.issue_date|date:"d/m/Y" }}{% if invoice.kind != "CREDIT_NOTE" %} · échéance le {{ invoice.due_date|date:"d/m/Y" }}{% endif %}</div><div class="muted small">Commande {{ order.number }}{% if invoice.credited_invoice_id %} · avoir sur la facture {{ invoice.credited_invoice.number }}{% endif %}</div>{% endblock %}
+{% block content %}
+{% with seller=invoice.seller_snapshot customer=invoice.customer_snapshot %}
+<table style="margin-bottom:14px"><tr>
+  <td style="border:0;width:50%;padding-left:0"><div class="muted small">Vendeur</div><strong>{{ seller.legal_name }}</strong>{% if seller.trade_name != seller.legal_name %}<br>{{ seller.trade_name }}{% endif %}{% for l in seller.address %}<br>{{ l }}{% endfor %}{% if seller.siret %}<br>SIRET {{ seller.siret }}{% endif %}{% if seller.vat_number %}<br>N° TVA {{ seller.vat_number }}{% endif %}{% if seller.email %}<br>{{ seller.email }}{% endif %}</td>
+  <td style="border:0"><div class="muted small">Client</div><strong>{{ customer.name }}</strong>{% for l in customer.address %}<br>{{ l }}{% endfor %}{% if customer.siret %}<br>SIRET {{ customer.siret }}{% endif %}{% if customer.vat_number %}<br>N° TVA {{ customer.vat_number }}{% endif %}</td>
+</tr></table>
+{% endwith %}
+{% if invoice.reason %}<p><strong>Motif.</strong> {{ invoice.reason }}</p>{% endif %}
+<table>
+  <thead><tr><th>Désignation</th><th>Réf.</th><th class="num">Qté</th><th class="num">Prix unitaire HT</th><th class="num">Remise</th><th class="num">TVA</th><th class="num">Total HT</th></tr></thead>
+  <tbody>
+    {% for line in lines %}<tr><td>{{ line.description_snapshot }}</td><td>{{ line.sku_snapshot|default:"—" }}</td><td class="num">{{ line.quantity }}</td><td class="num">{{ line.unit_price|floatformat:2 }} €</td><td class="num">{% if line.discount_amount %}−{{ line.discount_amount|floatformat:2 }} €{% else %}—{% endif %}</td><td class="num">{{ line.tax_rate|floatformat:"-2" }} %</td><td class="num">{{ line.line_net|floatformat:2 }} €</td></tr>{% endfor %}
+  </tbody>
+</table>
+<table style="width:50%;margin:12px 0 0 auto">
+  <tr><td>Montant brut HT</td><td class="num">{{ invoice.subtotal|floatformat:2 }} €</td></tr>
+  {% if invoice.discount_total %}<tr><td>Remises</td><td class="num">−{{ invoice.discount_total|floatformat:2 }} €</td></tr>{% endif %}
+  <tr><td>Taxes</td><td class="num">{{ invoice.tax_total|floatformat:2 }} €</td></tr>
+  <tr class="total"><td>Total TTC{% if invoice.kind == "CREDIT_NOTE" %} crédité{% endif %}</td><td class="num">{{ invoice.total|floatformat:2 }} €</td></tr>
+  {% if invoice.deducted_deposits %}<tr><td>Acomptes déjà facturés</td><td class="num">−{{ invoice.deducted_deposits|floatformat:2 }} €</td></tr>
+  <tr class="total"><td>Net à payer</td><td class="num">{{ due|floatformat:2 }} €</td></tr>{% endif %}
+</table>
+<div class="small" style="margin-top:18px;border-top:1px solid #e4e4e4;padding-top:8px">{{ invoice.legal_mentions|linebreaksbr }}</div>
+{% endblock %}

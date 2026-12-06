@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour,
+
+Nous avons bien reçu votre demande ({{ kind_label|lower }}). Un membre de l'équipe l'étudie et vous recontacte rapidement. Les prix, disponibilités et modalités sont toujours confirmés avec vous avant tout engagement.
+
+Vous n'êtes pas à l'origine de cette demande ? Ignorez simplement ce message : aucune suite ne lui sera donnée sans votre accord.
+{% if business.phones %}
+Une urgence ? Appelez-nous au {{ business.phones.0 }}.{% endif %}
+
+À très bientôt,
+L'équipe {{ business.trade_name }}
+{{ site_url }}
+{% endautoescape %}

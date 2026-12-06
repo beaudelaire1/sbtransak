@@ -1,0 +1,28 @@
+{% load sbt %}
+<div class="overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Article</th><th scope="col" class="text-right">Qté</th><th scope="col" class="text-right">Prix unitaire</th><th scope="col" class="text-right">Remise</th><th scope="col" class="text-right">Taxe</th><th scope="col" class="text-right">Total HT</th>{% if see_costs and show_margin %}<th scope="col" class="text-right">Marge</th>{% endif %}{% if show_progress %}<th scope="col" class="text-right">Remis</th><th scope="col" class="text-right">Retourné</th>{% endif %}{% if editable %}<th scope="col"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
+  <tbody>{% for line in lines %}<tr>
+    <td>{{ line.description }}<br><span class="font-mono text-xs text-muted">{{ line.sku }}</span>{% if line.kind == "VEHICLE" %} <span class="badge">Véhicule</span>{% endif %}</td>
+    <td class="text-right">{{ line.quantity }}</td>
+    <td class="text-right whitespace-nowrap">{{ line.unit_price|euros:"2" }}</td>
+    <td class="text-right whitespace-nowrap">{% if line.discount_amount %}−{{ line.discount_amount|euros:"2" }}{% else %}—{% endif %}</td>
+    <td class="text-right whitespace-nowrap text-sm">{{ line.tax_rate|floatformat:"-2" }} %</td>
+    <td class="text-right whitespace-nowrap">{{ line.net|euros:"2" }}</td>
+    {% if see_costs and show_margin %}<td class="text-right whitespace-nowrap text-sm">{% if line.margin is not None %}{{ line.margin|euros:"2" }}{% else %}—{% endif %}</td>{% endif %}
+    {% if show_progress %}<td class="text-right">{{ line.delivered }}</td><td class="text-right">{{ line.returned }}</td>{% endif %}
+    {% if editable %}<td><form method="post" action="{{ remove_url }}">{% csrf_token %}<input type="hidden" name="line_id" value="{{ line.id }}"><button class="btn btn-ghost btn-sm text-danger" type="submit">Retirer</button></form></td>{% endif %}
+  </tr>{% empty %}<tr><td colspan="9" class="py-8 text-center text-muted">Aucune ligne.</td></tr>{% endfor %}</tbody>
+  {% if lines %}<tfoot>
+    <tr><th scope="row" colspan="5" class="text-right font-normal text-muted">Montant brut</th><td class="text-right whitespace-nowrap">{{ doc.subtotal|euros:"2" }}</td></tr>
+    {% if doc.discount_total %}<tr><th scope="row" colspan="5" class="text-right font-normal text-muted">Remises</th><td class="text-right whitespace-nowrap">−{{ doc.discount_total|euros:"2" }}</td></tr>{% endif %}
+    <tr><th scope="row" colspan="5" class="text-right font-normal text-muted">Taxes</th><td class="text-right whitespace-nowrap">{{ doc.tax_total|euros:"2" }}</td></tr>
+    <tr><th scope="row" colspan="5" class="text-right">Total TTC</th><td class="text-right font-semibold whitespace-nowrap">{{ doc.total|euros:"2" }}</td></tr>
+  </tfoot>{% endif %}
+</table></div>
+{% if editable %}
+<form class="mt-5 grid gap-3 md:grid-cols-3" method="post" action="{{ line_url }}">{% csrf_token %}
+  {% include "backoffice/components/fields.html" with form=line_form %}
+  <div class="self-end"><button class="btn btn-ghost btn-sm" type="submit">Ajouter ou modifier la ligne</button></div>
+</form>
+<p class="mt-2 text-xs text-muted">Une référence déjà présente remplace la ligne. Au-delà du plafond de remise ou sous le coût de revient, une permission de dérogation est requise et l'opération est tracée.</p>
+{% endif %}

@@ -1,0 +1,5 @@
+{% if history %}
+<ol class="grid gap-2 text-sm">
+  {% for h in history %}<li class="flex flex-wrap gap-x-3 border-b border-line pb-2"><span class="text-muted">{{ h.at|date:"d/m/Y H:i" }}</span><span>{{ h.from_status }} → <strong>{{ h.to_status }}</strong></span><span class="text-muted">{{ h.actor }}</span>{% if h.reason %}<span class="w-full text-muted">{{ h.reason }}</span>{% endif %}</li>{% endfor %}
+</ol>
+{% else %}<p class="text-sm text-muted">Aucun changement de statut.</p>{% endif %}

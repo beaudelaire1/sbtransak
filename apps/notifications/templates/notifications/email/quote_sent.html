@@ -1,0 +1,12 @@
+{% extends "emails/base.html" %}
+{% block title %}Votre devis {{ number }}{% endblock %}
+{% block preheader %}Votre devis {{ number }} de {{ total }} est valable jusqu'au {{ valid_until }}.{% endblock %}
+{% block kicker_row %}{% with kicker="Devis "|add:number %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Bonjour {{ customer_name }},<br><span style="color:#D6A53A;">voici votre devis.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;">Vous trouverez ci-joint le devis <strong style="color:#F3F1EC;">{{ number }}</strong>{% if version_no > 1 %} (version {{ version_no }}){% endif %}, valable jusqu'au <strong style="color:#F3F1EC;">{{ valid_until }}</strong>.</p>
+{% include "notifications/email/_summary.html" %}
+<p style="margin:0 0 16px 0;">Pour l'accepter, utilisez le bouton ci-dessous depuis votre espace client, répondez à cet e-mail ou passez nous voir en agence. La disponibilité des articles est confirmée à la commande.</p>
+{% if business.phones %}<p style="margin:0 0 8px 0;">Une question ? Appelez-nous au <a href="tel:{{ business.phones.0|cut:' ' }}" style="color:#F0D384;text-decoration:none;font-weight:700;">{{ business.phones.0 }}</a>.</p>{% endif %}
+{% endblock %}
+{% block cta_row %}{% if quote_url %}{% with cta_url=quote_url cta_label="Voir et accepter mon devis" %}{{ block.super }}{% endwith %}{% endif %}{% endblock %}

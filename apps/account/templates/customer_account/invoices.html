@@ -1,0 +1,25 @@
+{% extends "layouts/account.html" %}
+{% block title %}Factures et règlements — {{ business.trade_name }}{% endblock %}
+{% block account_content %}
+<p class="kicker">Espace client</p>
+<h1 class="display mb-8 text-[clamp(2.4rem,5vw,4rem)]">Factures et règlements</h1>
+<h2 class="mb-4 text-lg font-bold">Factures, acomptes et avoirs</h2>
+{% if invoices %}
+<div class="overflow-x-auto rounded-[var(--radius-card)] border border-line">
+<table class="data-table w-full">
+  <thead><tr><th scope="col">Document</th><th scope="col">Date</th><th scope="col">Commande</th><th scope="col" class="text-right">Montant TTC</th><th scope="col"><span class="sr-only">PDF</span></th></tr></thead>
+  <tbody>{% for i in invoices %}<tr><td>{{ i.kind_label }} <strong>{{ i.number }}</strong></td><td>{{ i.issue_date|date:"d/m/Y" }}</td><td><a class="hover:text-gold" href="{% url 'account:order' i.order_number %}">{{ i.order_number }}</a></td><td class="text-right">{{ i.total|euros }}</td><td class="text-right">{% if i.has_pdf %}<a class="underline hover:text-gold" href="{% url 'account:invoice_pdf' i.number %}">Télécharger</a>{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p class="mt-2 text-xs text-muted">Chaque lien de téléchargement est personnel et valable quelques minutes.</p>
+{% else %}<p class="card text-center text-muted">Aucune facture pour l'instant.</p>{% endif %}
+<h2 class="mb-4 mt-10 text-lg font-bold">Règlements</h2>
+{% if payments %}
+<div class="overflow-x-auto rounded-[var(--radius-card)] border border-line">
+<table class="data-table w-full">
+  <thead><tr><th scope="col">Date</th><th scope="col">Commande</th><th scope="col">Moyen</th><th scope="col" class="text-right">Montant</th></tr></thead>
+  <tbody>{% for p in payments %}<tr><td>{{ p.received_at|date:"d/m/Y" }}</td><td>{{ p.order_number }}</td><td>{{ p.method_label }}{% if p.is_reversal %} (annulation){% endif %}{% if p.refunded %} <span class="text-xs text-muted">remboursé {{ p.refunded|euros }}</span>{% endif %}</td><td class="text-right">{{ p.amount|euros }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% else %}<p class="card text-center text-muted">Aucun règlement enregistré.</p>{% endif %}
+{% endblock %}

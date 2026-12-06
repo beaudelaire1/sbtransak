@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}Baisse de prix{% endblock %}
+{% block preheader %}{{ title }} passe à {{ new_price }}.{% endblock %}
+{% block kicker_row %}{% with kicker="Vos favoris" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block heading %}Bonne nouvelle,<br><span style="color:#D6A53A;">le prix baisse.</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 16px 0;"><strong style="color:#F3F1EC;">{{ title }}</strong>, dans vos favoris, passe de <s>{{ old_price }}</s> à <strong style="color:#D6A53A;">{{ new_price }}</strong>.</p>
+<p style="margin:0 0 16px 0;font-size:13px;color:#8D8A84;">Vous recevez cet e-mail car vous avez activé les alertes sur vos favoris. Désactivez-les à tout moment depuis votre profil : <a href="{{ unsubscribe_url }}" style="color:#F0D384;">gérer mes alertes</a>.</p>
+{% endblock %}
+{% block cta_row %}{% with cta_url=product_url cta_label="Voir le produit" %}{{ block.super }}{% endwith %}{% endblock %}

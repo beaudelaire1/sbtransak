@@ -1,0 +1,8 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Demandes{% endblock %}
+{% block content %}
+<p class="kicker">CRM</p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Demandes</h1>
+<p class="mt-2 text-sm text-muted">Formulaires du site et demandes saisies. Attribution, prospects et relances arrivent au lot CRM.</p>
+{% include "backoffice/_inquiry_table.html" %}
+{% endblock %}

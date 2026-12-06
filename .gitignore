@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+
+# Django
+.env
+media/
+staticfiles/
+*.log
+
+# Outils
+.bin/
+node_modules/
+
+# Éditeurs et système
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.dist/

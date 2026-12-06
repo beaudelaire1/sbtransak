@@ -1,0 +1,18 @@
+{% extends "layouts/gestion.html" %}
+{% block title %}Consultations du registre{% endblock %}
+{% block content %}
+<p class="kicker"><a href="{% url 'backoffice:register' %}">Registre des objets mobiliers</a></p>
+<h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Journal des consultations</h1>
+<p class="mt-2 text-sm text-muted">Qui a consulté quoi, quand et pourquoi. Conservé un an, puis purgé automatiquement.</p>
+<div class="mt-5 overflow-x-auto"><table class="data-table">
+  <thead><tr><th scope="col">Date</th><th scope="col">Utilisateur</th><th scope="col">Action</th><th scope="col">Inscription ou période</th><th scope="col">Motif</th></tr></thead>
+  <tbody>{% for a in page.object_list %}<tr>
+    <td class="whitespace-nowrap text-sm">{{ a.at|date:"d/m/Y H:i" }}</td>
+    <td class="text-sm">{{ a.actor }}</td>
+    <td><span class="badge">{{ a.action_label }}</span></td>
+    <td class="text-sm">{% if a.entry_number %}n° {{ a.entry_number }}{% else %}{{ a.period|default:"Tout le registre" }}{% endif %}</td>
+    <td class="text-sm">{{ a.reason }}</td>
+  </tr>{% empty %}<tr><td colspan="5" class="py-10 text-center text-muted">Aucune consultation.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "backoffice/components/pagination.html" %}
+{% endblock %}

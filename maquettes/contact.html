@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#090a0d" />
+    <meta name="description" content="Contactez SB Transak Guyane pour votre projet automobile." />
+    <title>Contact — SB Transak Guyane</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+    <header class="site-header site-header--solid" id="accueil">
+      <div class="container header__inner">
+        <a class="brand" href="index.html" aria-label="SB Transak Guyane, accueil">
+          <span class="brand__monogram">SB</span>
+          <span class="brand__name">TRANSAK<span>GUYANE</span></span>
+        </a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Ouvrir le menu">
+          <span></span><span></span>
+        </button>
+        <nav class="navigation" id="navigation" aria-label="Navigation principale">
+          <a href="index.html#vehicules">Véhicules</a>
+          <a href="index.html#pieces">Pièces</a>
+          <a href="index.html#apropos">À propos</a>
+          <a href="#contact">Contact</a>
+          <a class="button button--gold button--small" href="#project-form">Parler de mon projet <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="contenu">
+      <section class="contact section-paper" id="contact" aria-labelledby="contact-title">
+        <div class="container contact__grid">
+          <div class="contact__copy">
+            <p class="eyebrow eyebrow--dark"><span class="eyebrow__rule"></span> SB Transak · Guyane</p>
+            <h1 id="contact-title">Parlons de votre<br /><span>projet automobile.</span></h1>
+            <p>Décrivez votre recherche de véhicule, de pièce automobile ou votre question sur un acompte.</p>
+            <p class="contact__note">Les prix, disponibilités et modalités sont à confirmer avant tout engagement.</p>
+          </div>
+
+          <form class="contact-form" id="project-form">
+            <div class="form-row">
+              <label>Votre nom
+                <input type="text" name="name" autocomplete="name" placeholder="Nom et prénom" required />
+              </label>
+              <label>Votre téléphone
+                <input type="tel" name="phone" autocomplete="tel" placeholder="Votre numéro" required />
+              </label>
+            </div>
+            <label>Votre demande concerne
+              <select name="subject" required>
+                <option value="" selected disabled>Choisir un sujet</option>
+                <option value="Recherche de véhicule">Une recherche de véhicule</option>
+                <option value="Pièce détachée">Une pièce détachée</option>
+                <option value="Modalités d’acompte">Les modalités d’un acompte</option>
+                <option value="Autre demande">Autre demande</option>
+              </select>
+            </label>
+            <label>Quelques détails sur votre projet
+              <textarea name="message" rows="4" placeholder="Votre recherche, vos critères ou votre question…" required></textarea>
+            </label>
+            <button class="button button--gold form-submit" type="submit">Préparer ma demande <span aria-hidden="true">↗</span></button>
+            <p class="form-status" id="form-status" role="status" aria-live="polite">Démo : l’envoi sera activé une fois le formulaire relié au système de réception.</p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer__top">
+        <a class="brand brand--footer" href="index.html" aria-label="Retour à l’accueil, SB Transak Guyane">
+          <span class="brand__monogram">SB</span>
+          <span class="brand__name">TRANSAK<span>GUYANE</span></span>
+        </a>
+        <p>SB Transak Guyane<br />Votre projet automobile commence ici.</p>
+        <a class="footer-top-link" href="#accueil">Retour en haut <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="container footer__bottom">
+        <span>© <span id="current-year">2026</span> SB Transak Guyane</span>
+      </div>
+    </footer>
+  </body>
+</html>
