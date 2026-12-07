@@ -49,7 +49,9 @@ def run_parallel(*calls):
         t.start()
     for t in threads:
         t.join(timeout=60)
+    stuck = [i for i, t in enumerate(threads) if t.is_alive()]
     close_old_connections()
+    assert not stuck, f"Appels toujours en cours après 60 s : {stuck} ; résultats : {results}"
     return results
 
 
@@ -103,7 +105,7 @@ def test_invoice_numbers_have_no_gap_under_load(boss):
     assert not [r for r in results if isinstance(r, Exception)], results
     numbers = sorted(Invoice.objects.filter(kind="INVOICE").values_list("number", flat=True))
     year = numbers[0].split("-")[1]
-    assert numbers == [f"FA-{year}-{n:05d}" for n in range(1, 7)]
+    assert numbers == [f"FA-{year}-{n:05d}" for n in range(1, 7)], (numbers, results)
 
 
 def test_parallel_refunds_cannot_exceed_payment(boss):

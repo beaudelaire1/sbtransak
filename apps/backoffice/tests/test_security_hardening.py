@@ -197,13 +197,36 @@ def test_jsonld_escapes_markup():
 # --- M4 : ressources des PDF ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("url", ["file:///etc/passwd", "http://169.254.169.254/latest", "ftp://x/y"])
+def _static_uri(*parts):
+    from django.conf import settings
+
+    return (settings.BASE_DIR / "static").joinpath(*parts).as_uri()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "file:///etc/passwd",
+        "http://169.254.169.254/latest",
+        "ftp://x/y",
+        "file://serveur/partage/static/css/app.css",  # hôte distant (partage SMB sous Windows)
+        "file:relatif/app.css",
+    ],
+)
 def test_pdf_fetcher_refuses_anything_outside_static(url):
     pytest.importorskip("weasyprint")
     from apps.core.pdf import _static_only_fetcher
 
     with pytest.raises(ValueError):
         _static_only_fetcher().fetch(url)
+
+
+def test_pdf_fetcher_refuses_traversal_out_of_static():
+    pytest.importorskip("weasyprint")
+    from apps.core.pdf import _static_only_fetcher
+
+    with pytest.raises(ValueError):
+        _static_only_fetcher().fetch(_static_uri("css") + "/../../config/settings/base.py")
 
 
 def test_pdf_fetcher_serves_static_files():
@@ -214,6 +237,17 @@ def test_pdf_fetcher_serves_static_files():
 
     response = _static_only_fetcher().fetch((settings.BASE_DIR / "static" / "css" / "app.css").as_uri())
     assert response is not None
+
+
+@pytest.mark.parametrize("variant", ["localhost", "fragment"])
+def test_pdf_fetcher_accepts_equivalent_static_uris(variant):
+    """`file://localhost/…` et un fragment désignent le même fichier local (chemins Windows compris)."""
+    pytest.importorskip("weasyprint")
+    from apps.core.pdf import _static_only_fetcher
+
+    uri = _static_uri("css", "app.css")
+    uri = uri.replace("file:///", "file://localhost/", 1) if variant == "localhost" else uri + "#x"
+    assert _static_only_fetcher().fetch(uri) is not None
 
 
 # --- F12 : rapports CSP -------------------------------------------------------------------------
