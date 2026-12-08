@@ -5,6 +5,7 @@ import logging
 from datetime import UTC, datetime
 
 from apps.core.context import current_request_id
+from apps.core.redaction import redact
 
 
 class RequestIdFilter(logging.Filter):
@@ -19,9 +20,9 @@ class JsonFormatter(logging.Formatter):
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "msg": record.getMessage(),
+            "msg": redact(record.getMessage()),  # jetons des URL (ex. « Not Found: /paiement/<jeton>/ »)
             "request_id": getattr(record, "request_id", "-"),
         }
         if record.exc_info:
-            data["exc"] = self.formatException(record.exc_info)
+            data["exc"] = redact(self.formatException(record.exc_info))
         return json.dumps(data, ensure_ascii=False)

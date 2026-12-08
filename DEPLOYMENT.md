@@ -41,6 +41,9 @@ Sonde de santé Coolify : `/healthz` (vivant) et `/readyz` (base joignable, migr
 | `S3_PUBLIC_DOMAIN` | domaine public des photos (CDN), ajouté automatiquement à la CSP | non |
 | `TRUSTED_PROXY_COUNT` | `1` (Traefik seul) ; `2` si un CDN ou relais est placé devant Traefik | non, `1` par défaut en production |
 | `ACCEPT_INCOMING_REQUEST_ID` | `true` seulement si le proxy pose lui-même `X-Request-ID` | non, `false` par défaut |
+| `SENTRY_DSN` | DSN d'un projet Sentry de la région UE (`https://…@….ingest.de.sentry.io/…`) | non : suivi d'erreurs désactivé s'il est vide |
+| `SENTRY_ENVIRONMENT` | `staging` ou `production` | non, `production` par défaut |
+| `SENTRY_TRACES_SAMPLE_RATE` | `0` (erreurs seules) ; `0.05` pour échantillonner 5 % des requêtes | non, `0` par défaut |
 
 ## Mise en production d'une version
 
@@ -143,6 +146,50 @@ de contact) vérifié dans la boîte de l'équipe et chez un destinataire Gmail 
    deux compartiments.
 4. Dès la première sauvegarde : restauration d'essai en staging (section suivante), à consigner.
 
+### 7. Suivi d'erreurs (Sentry)
+
+1. Créer une organisation Sentry dans la région **UE** (choix fait à la création, non modifiable), puis un
+   projet Django par environnement ou un seul projet distingué par `SENTRY_ENVIRONMENT`.
+2. Copier le DSN dans `SENTRY_DSN` (Coolify, coché « secret »), redéployer. Dans Coolify, cocher
+   « Include Source Commit in Build » pour que chaque erreur porte la version déployée (`SOURCE_COMMIT`).
+3. Ce qui part chez Sentry (`config/sentry.py`) : les exceptions non gérées et les journaux de niveau
+   `ERROR` (alertes d'exploitation, outbox en quarantaine, tâches en échec), sans adresse IP, cookies,
+   utilisateur, corps de formulaire ni variables locales ; jetons des URL masqués.
+4. Règles d'alerte Sentry : e-mail aux super administrateurs pour tout nouveau problème et pour plus de
+   10 événements en 5 minutes. Le seuil 5xx de §8.5 se règle de la même façon.
+5. Contrôle : depuis le terminal du service `web`,
+   `python -c "import django,logging;django.setup();logging.getLogger('ops').error('Essai Sentry')"`
+   doit faire apparaître l'événement dans Sentry.
+
+### 8. Cloudflare (optionnel, à activer après la recette)
+
+Cloudflare joue le rôle de CDN prévu en §8.1 : cache des statiques et des photos, protection contre les
+abus. À activer en deux temps, une fois le site stable sans lui.
+
+1. **DNS** : déléguer le domaine à Cloudflare, recréer les enregistrements de l'étape 2 en « DNS only »
+   (nuage gris). `coolify.<domaine>` reste toujours en nuage gris.
+2. **TLS** : SSL/TLS en mode **Full (strict)** ; désactiver Rocket Loader, Email Address Obfuscation et
+   l'injection automatique de Web Analytics : ces fonctions insèrent des scripts que la CSP stricte bloque.
+3. **Adresse réelle des visiteurs**, avant de passer en nuage orange (sinon tous les visiteurs ont
+   l'adresse de Cloudflare et partagent les mêmes limites de débit) :
+   - Coolify > Servers > Proxy : ajouter aux deux points d'entrée de Traefik
+     `--entrypoints.http.forwardedHeaders.trustedIPs=<plages>` et
+     `--entrypoints.https.forwardedHeaders.trustedIPs=<plages>`, où `<plages>` est la liste publiée sur
+     https://www.cloudflare.com/ips/ (IPv4 et IPv6, séparées par des virgules), puis redémarrer le proxy ;
+   - pare-feu du serveur : n'ouvrir 80 et 443 qu'à ces mêmes plages (22 reste limité à vos adresses) ;
+   - passer `TRUSTED_PROXY_COUNT` à `2` dans Coolify et redéployer.
+4. Passer `<domaine>`, `www.<domaine>` et `staging.<domaine>` en nuage orange.
+5. Contrôle : soumettre le formulaire de contact avec `X-Forwarded-For: 1.2.3.4` ; le journal d'audit doit
+   enregistrer la vraie adresse, ni 1.2.3.4 ni une adresse de Cloudflare.
+6. Plages de Cloudflare : les revérifier chaque trimestre (Traefik et pare-feu).
+
+### Services non retenus
+
+- **Cloudinary** : non intégré. ARCHITECTURE §5.12 confie déjà le traitement des images à l'application
+  (réencodage, suppression des EXIF, variantes AVIF et WebP en tâche de fond) et leur stockage à un S3 de
+  l'UE ; Cloudflare en assure la diffusion. Un second circuit d'images ferait doublon et sortirait les
+  photos de l'UE. À rouvrir seulement par une décision d'architecture (ADR).
+
 ## Restauration (test mensuel, §8.4)
 
 1. Dans la ressource PostgreSQL du staging, restaurer la dernière sauvegarde de production.
@@ -160,7 +207,7 @@ de contact) vérifié dans la boîte de l'équipe et chez un destinataire Gmail 
   continu (WAL-G ou pgBackRest, à outiller hors Coolify) comme le prévoit ARCHITECTURE §8.4. Dans les deux cas :
   rétention 30 jours et 12 mensuelles, chiffrement côté stockage, restauration mensuelle vers le staging avec
   contrôles (nombre de lignes par table, dernier numéro de facture, empreinte des derniers PDF).
-- Brancher le suivi d'erreurs (Sentry ou GlitchTip) et la sonde externe.
+- Suivi d'erreurs : Sentry intégré (étape 7), DSN à créer. Reste la sonde de disponibilité externe.
 
 ## Lot 2 : chiffrement et PDF
 
@@ -236,4 +283,4 @@ de contact) vérifié dans la boîte de l'équipe et chez un destinataire Gmail 
   invalide le mot de passe et envoie un nouveau lien. Les comptes reçoivent un e-mail à chaque changement de
   mot de passe, d'adresse ou de 2FA. Migration : `identity` 0004.
 - **Rapports CSP** : les violations sont journalisées par `/securite/csp/` (logger `security.csp`).
-- Reste à décider : outil de suivi d'erreurs hébergé dans l'UE (Sentry ou GlitchTip), déjà prévu ci-dessus.
+- Suivi d'erreurs : Sentry, région UE (étape 7 de la mise en place).

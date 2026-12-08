@@ -25,9 +25,16 @@ x-env: &env
   # Paiement en ligne (D-04) : vides = paiement en ligne masqué et refusé côté serveur.
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
   STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-  # Proxys de confiance devant Gunicorn (Traefik = 1 ; +1 par CDN ou relais ajouté devant).
+  # Proxys de confiance devant Gunicorn : 1 (Traefik seul) ; 2 avec le proxy Cloudflare, et seulement une
+  # fois Traefik réglé pour faire confiance aux adresses de Cloudflare (DEPLOYMENT.md, « Cloudflare »).
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
   DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  # Suivi d'erreurs (config/sentry.py) : vide = désactivé. Projet Sentry hébergé dans l'UE.
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+  # Fourni par Coolify (« Include Source Commit in Build ») : version signalée à Sentry.
+  SOURCE_COMMIT: ${SOURCE_COMMIT:-}
   # Fichiers : « s3 » recommandé (Netcup Object Storage ou autre S3 de l'UE). « local » = volume `media`.
   FILE_STORAGE: ${FILE_STORAGE:-local}
   DJANGO_MEDIA_ROOT: /app/media
