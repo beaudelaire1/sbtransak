@@ -140,8 +140,13 @@ de contact) vérifié dans la boîte de l'équipe et chez un destinataire Gmail 
 
 1. Coolify > Storages : déclarer un stockage S3 situé dans un **autre centre** que le serveur (Netcup Object
    Storage d'un autre site, ou autre fournisseur UE), clé limitée à ce compartiment.
-2. Ressource PostgreSQL de production > Backups : planification selon la décision de RPO (voir « Reste à
-   faire »), destination S3 cochée, rétention locale 2 jours, rétention S3 30 jours.
+2. Ressource PostgreSQL de production > Backups, deux planifications (décision du 8 décembre 2026 :
+   RPO de 15 minutes tenu par des `pg_dump` fréquents, sans archivage WAL) :
+   - **courante** : cron `*/15 * * * *`, base `sbtransak` seule, destination S3 cochée, « Delete after S3
+     upload », rétention S3 « Days to keep » = 30 ;
+   - **mensuelle** : cron `30 3 1 * *`, même destination, rétention S3 « Days to keep » = 365 (12 mensuelles).
+   Contrôler la durée d'un dump dans l'historique : elle doit rester très en dessous de 15 minutes. Quand elle
+   dépasse 5 minutes, ou si la base dépasse quelques Go, passer à l'archivage WAL (ARCHITECTURE §8.4).
 3. Avec `FILE_STORAGE=local`, sauvegarder aussi le volume `media` ; avec `s3`, activer le versionnement des
    deux compartiments.
 4. Dès la première sauvegarde : restauration d'essai en staging (section suivante), à consigner.
@@ -203,10 +208,10 @@ abus. À activer en deux temps, une fois le site stable sans lui.
 - Brancher le déploiement automatique de `main` vers le staging.
 - Sauvegardes : SPEC §13 fixe un RPO de 15 minutes. Les sauvegardes de Coolify sont des `pg_dump` planifiés,
   sans archivage WAL ni restauration à un instant donné : le RPO est donc l'intervalle entre deux sauvegardes.
-  À trancher : `pg_dump` toutes les 15 minutes vers S3 (simple, adapté au volume de départ) ou archivage WAL
-  continu (WAL-G ou pgBackRest, à outiller hors Coolify) comme le prévoit ARCHITECTURE §8.4. Dans les deux cas :
-  rétention 30 jours et 12 mensuelles, chiffrement côté stockage, restauration mensuelle vers le staging avec
-  contrôles (nombre de lignes par table, dernier numéro de facture, empreinte des derniers PDF).
+  Décidé le 8 décembre 2026 : `pg_dump` toutes les 15 minutes vers S3 (étape 6), en attendant que le volume
+  justifie l'archivage WAL continu prévu par ARCHITECTURE §8.4. Reste à faire : chiffrement côté stockage,
+  restauration mensuelle vers le staging avec contrôles (nombre de lignes par table, dernier numéro de
+  facture, empreinte des derniers PDF).
 - Suivi d'erreurs : Sentry intégré (étape 7), DSN à créer. Reste la sonde de disponibilité externe.
 
 ## Lot 2 : chiffrement et PDF
