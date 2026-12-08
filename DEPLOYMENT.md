@@ -28,7 +28,8 @@ Sonde de santé Coolify : `/healthz` (vivant) et `/readyz` (base joignable, migr
 | `DJANGO_ALLOWED_HOSTS` | `sbtransak-guyane.fr,www.sbtransak-guyane.fr` | oui |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://sbtransak-guyane.fr` | oui |
 | `DJANGO_ADMIN_URL` | chemin non devinable, terminé par `/` | oui |
-| `DATABASE_URL` | `postgres://…` (rôle applicatif sans DDL) | oui |
+| `DATABASE_URL` | `postgres://sbt_app:<mdp>@<hôte interne>:5432/sbtransak` (rôle applicatif, sans DDL) | oui |
+| `DATABASE_MIGRATE_URL` | `postgres://sbt_owner:<mdp>@<hôte interne>:5432/sbtransak` (propriétaire du schéma, service `migrate` seulement) | oui |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | prestataire transactionnel | oui |
 | `DEFAULT_FROM_EMAIL` | `SB Transak Guyane <no-reply@…>` | oui |
 | `CSP_IMAGE_HOSTS` | vide quand les photos sont servies par le stockage objet | non |
@@ -43,30 +44,99 @@ Sonde de santé Coolify : `/healthz` (vivant) et `/readyz` (base joignable, migr
 
 ## Mise en production d'une version
 
-1. Construction de l'image (CI), puis déploiement automatique en staging depuis `main`.
-2. Avant bascule : `python manage.py migrate --noinput` puis `python manage.py createcachetable`.
+1. Chaîne de contrôle locale verte (`scripts/check.ps1`), fusion dans `main`, construction de l'image et
+   déploiement automatique en staging par Coolify.
+2. Avant bascule, le service `migrate` (rôle `sbt_owner`) applique `migrate --noinput` puis `createcachetable`.
 3. Tests de fumée : `/readyz`, accueil, envoi d'une demande de contact, réception dans la boîte de l'équipe.
 4. Production sur étiquette, après validation manuelle. Retour arrière : image précédente.
 
 Premier collaborateur : `python manage.py create_staff … --role SUPER_ADMIN --ref SA-001`.
 
+## Contrôle avant fusion et avant déploiement
+
+GitHub Actions ne s'exécute pas sur ce dépôt (offre gratuite, compte bloqué pour facturation) : le fichier
+`.github/workflows/ci.yml` reste la référence des étapes, mais c'est la chaîne locale qui fait foi.
+
+- Windows : `.\scripts\check.ps1` (ajouter `-Docker` pour construire l'image) ;
+- Linux, macOS : `scripts/check.sh` (`--docker` pour l'image).
+
+Elle enchaîne Ruff, import-linter, `makemigrations --check`, pytest, `check --deploy`, la collecte des statiques
+avec les réglages de production, la compilation reproductible du CSS et `pip-audit`. Ne rien fusionner dans
+`main` sans qu'elle soit verte : `main` part automatiquement en staging. Le build Coolify du staging sert de
+second contrôle (construction réelle de l'image).
+
+CSS : la source Tailwind est `assets/css/input.css`, hors de `static/` pour ne pas être collectée ; seul
+`static/css/app.css`, compilé et versionné, part dans l'image. Recompiler (`scripts/tailwind.ps1`) après toute
+modification de gabarit, puis versionner `app.css`.
+
 ## Mise en place sur Netcup (une fois)
 
-1. Commander un root server Netcup dans un centre de l'UE après mesure de latence depuis Cayenne
-   (`ping` et chargement de l'accueil depuis une connexion guyanaise vers chaque centre de test).
-2. Ubuntu LTS, mises à jour automatiques de sécurité, connexion SSH par clé uniquement, pare-feu
-   ouvrant seulement 22, 80 et 443. Installer Coolify v4 (script officiel), puis protéger son interface (2FA).
-3. Dans Coolify : créer un projet « SB Transak », deux environnements `staging` et `production`.
-4. Dans chaque environnement :
-   - ressource **PostgreSQL 16** (non publique), sauvegarde planifiée quotidienne vers un stockage S3
-     situé dans un autre centre (Netcup Object Storage d'un autre site, ou autre fournisseur UE),
-     rétention 30 jours ;
-   - ressource **Application** depuis le dépôt Git, build pack *Docker Compose*,
-     fichier `docker-compose.coolify.yml` ; domaine sur le service `web` : `https://<domaine>:8000` ;
-   - renseigner les variables du tableau ci-dessus (Coolify refuse le déploiement s'il en manque une) ;
-     `DATABASE_URL` = URL interne de la ressource PostgreSQL.
-5. Staging : déploiement automatique à chaque push sur `main` (webhook Git de Coolify).
-   Production : déploiement manuel d'une étiquette.
+### 1. Serveur
+
+1. Commander un root server Netcup (au moins 4 vCPU, 8 Go de RAM, §8.6) dans un centre de l'UE, après mesure
+   de latence depuis Cayenne (`ping` vers les serveurs de test de chaque centre depuis une connexion guyanaise).
+2. Installer Ubuntu LTS depuis le SCP Netcup, ajouter une clé SSH, puis : connexion SSH par clé uniquement
+   (`PasswordAuthentication no`), mises à jour de sécurité automatiques (`unattended-upgrades`), pare-feu
+   n'ouvrant que 22, 80 et 443. Pendant l'installation de Coolify, son interface écoute aussi sur 8000 :
+   l'y laisser joignable le temps de lui attribuer un domaine (étape 2), puis refermer 8000.
+3. Installer Coolify v4 avec le script officiel (`curl -fsSL https://cdn.coollabs.io/coolify/install.sh | sudo bash`),
+   créer le compte administrateur immédiatement, activer la double authentification.
+
+### 2. DNS
+
+Chez le registraire du domaine, créer des enregistrements A (et AAAA si IPv6) vers l'IP du serveur :
+
+| Nom | Usage |
+|---|---|
+| `coolify.<domaine>` | interface Coolify (Settings > Instance Domain) |
+| `staging.<domaine>` | staging |
+| `<domaine>` et `www.<domaine>` | production |
+
+Les certificats Let's Encrypt sont délivrés par Traefik dès que le DNS répond.
+
+### 3. Coolify : projet, base, rôles
+
+1. Projet « SB Transak », environnements `staging` et `production`.
+2. Dans chaque environnement, ressource **PostgreSQL 16**, non publique (« Make it publicly available » décoché).
+3. Ouvrir le terminal de la ressource PostgreSQL et créer les rôles (ARCHITECTURE §7.1), une seule fois :
+   copier le contenu de `scripts/db/roles.sql` dans `psql -U postgres -d <base>`, puis
+   `\password sbt_owner` et `\password sbt_app` (mots de passe longs, générés, conservés dans le coffre).
+4. Noter l'hôte interne affiché par Coolify (« Postgres URL (internal) ») : il sert aux deux URL
+   `DATABASE_MIGRATE_URL` (sbt_owner) et `DATABASE_URL` (sbt_app).
+
+### 4. Coolify : application
+
+1. Source : dépôt GitHub `beaudelaire1/sbtransak` via la GitHub App de Coolify (dépôt privé), branche `main`.
+2. Build pack *Docker Compose*, fichier `/docker-compose.coolify.yml`.
+3. Cocher **Connect To Predefined Network** : sans cela, les services ne joignent pas la ressource PostgreSQL.
+4. Domaine du service `web` : `https://staging.<domaine>:8000` (staging) ou
+   `https://<domaine>:8000,https://www.<domaine>:8000` (production). Aucun domaine sur les autres services.
+5. Variables : tableau ci-dessus, cochées « secret » pour les clés, mots de passe et URL de base. Coolify
+   refuse le déploiement s'il en manque une. Générer les secrets sur un poste de confiance :
+   - `DJANGO_SECRET_KEY` : `python -c "import secrets;print(secrets.token_urlsafe(50))"` ;
+   - `DJANGO_ADMIN_URL` : `python -c "import secrets;print('admin-'+secrets.token_hex(8)+'/')"` ;
+   - `FIELD_ENCRYPTION_KEYS` : voir « Lot 2 » ci-dessous. **Une clé différente par environnement.**
+6. Staging : déploiement automatique à chaque push sur `main` (option « Auto Deploy »).
+   Production : déploiement manuel, après recette du staging.
+7. Premier déploiement : le service `migrate` applique les migrations, puis `web`, `worker` et `scheduler`
+   démarrent. Contrôler `https://<domaine>/readyz`, puis créer le premier collaborateur depuis le terminal du
+   service `web` : `python manage.py create_staff … --role SUPER_ADMIN --ref SA-001`.
+
+### 5. E-mail transactionnel
+
+Prestataire SMTP de l'UE (par exemple Brevo ou Scaleway TEM), avec un sous-domaine d'envoi dédié. Avant la mise
+en production : enregistrements SPF, DKIM et DMARC publiés chez le registraire, puis envoi d'essai (formulaire
+de contact) vérifié dans la boîte de l'équipe et chez un destinataire Gmail (en-têtes `spf=pass`, `dkim=pass`).
+
+### 6. Sauvegardes
+
+1. Coolify > Storages : déclarer un stockage S3 situé dans un **autre centre** que le serveur (Netcup Object
+   Storage d'un autre site, ou autre fournisseur UE), clé limitée à ce compartiment.
+2. Ressource PostgreSQL de production > Backups : planification selon la décision de RPO (voir « Reste à
+   faire »), destination S3 cochée, rétention locale 2 jours, rétention S3 30 jours.
+3. Avec `FILE_STORAGE=local`, sauvegarder aussi le volume `media` ; avec `s3`, activer le versionnement des
+   deux compartiments.
+4. Dès la première sauvegarde : restauration d'essai en staging (section suivante), à consigner.
 
 ## Restauration (test mensuel, §8.4)
 
@@ -79,9 +149,12 @@ Premier collaborateur : `python manage.py create_staff … --role SUPER_ADMIN --
 
 - Commander le serveur Netcup et installer Coolify (étapes ci-dessus).
 - Brancher le déploiement automatique de `main` vers le staging.
-- Sauvegardes : en plus du pg_dump quotidien de Coolify, archivage WAL continu et sauvegarde quotidienne chiffrée vers une autre région,
-  rétention 30 jours et 12 mois ; restauration mensuelle automatisée vers le staging avec contrôles
-  (nombre de lignes par table, dernier numéro de facture, empreinte des derniers PDF).
+- Sauvegardes : SPEC §13 fixe un RPO de 15 minutes. Les sauvegardes de Coolify sont des `pg_dump` planifiés,
+  sans archivage WAL ni restauration à un instant donné : le RPO est donc l'intervalle entre deux sauvegardes.
+  À trancher : `pg_dump` toutes les 15 minutes vers S3 (simple, adapté au volume de départ) ou archivage WAL
+  continu (WAL-G ou pgBackRest, à outiller hors Coolify) comme le prévoit ARCHITECTURE §8.4. Dans les deux cas :
+  rétention 30 jours et 12 mensuelles, chiffrement côté stockage, restauration mensuelle vers le staging avec
+  contrôles (nombre de lignes par table, dernier numéro de facture, empreinte des derniers PDF).
 - Brancher le suivi d'erreurs (Sentry ou GlitchTip) et la sonde externe.
 
 ## Lot 2 : chiffrement et PDF

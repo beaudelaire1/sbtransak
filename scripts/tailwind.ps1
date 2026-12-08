@@ -9,5 +9,5 @@ if (-not (Test-Path $Bin)) {
   New-Item -ItemType Directory -Force -Path .bin | Out-Null
   Invoke-WebRequest -Uri "https://github.com/tailwindlabs/tailwindcss/releases/download/$Version/tailwindcss-windows-x64.exe" -OutFile $Bin
 }
-if ($Watch) { & $Bin -i static/src/input.css -o static/css/app.css --watch }
-else { & $Bin -i static/src/input.css -o static/css/app.css --minify }
+if ($Watch) { & $Bin -i assets/css/input.css -o static/css/app.css --watch }
+else { & $Bin -i assets/css/input.css -o static/css/app.css --minify }
