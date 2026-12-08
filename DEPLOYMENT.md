@@ -112,7 +112,12 @@ Les certificats Let's Encrypt sont délivrés par Traefik dès que le DNS répon
 4. Domaine du service `web` : `https://staging.<domaine>:8000` (staging) ou
    `https://<domaine>:8000,https://www.<domaine>:8000` (production). Aucun domaine sur les autres services.
 5. Variables : tableau ci-dessus, cochées « secret » pour les clés, mots de passe et URL de base. Coolify
-   refuse le déploiement s'il en manque une. Générer les secrets sur un poste de confiance :
+   refuse le déploiement s'il en manque une. Le plus simple : sur un poste de confiance,
+   `python scripts/coolify_env.py staging --domain <domaine>` (puis `production`) écrit
+   `.env.coolify.<environnement>` (ignoré par Git) avec des secrets neufs ; y remplacer `A_RENSEIGNER` par
+   l'hôte interne PostgreSQL, renseigner le compte SMTP, coller le tout dans Coolify
+   (Environment Variables > Developer view), mettre `FIELD_ENCRYPTION_KEYS` au coffre, supprimer le fichier.
+   Pour générer une valeur isolément :
    - `DJANGO_SECRET_KEY` : `python -c "import secrets;print(secrets.token_urlsafe(50))"` ;
    - `DJANGO_ADMIN_URL` : `python -c "import secrets;print('admin-'+secrets.token_hex(8)+'/')"` ;
    - `FIELD_ENCRYPTION_KEYS` : voir « Lot 2 » ci-dessous. **Une clé différente par environnement.**
