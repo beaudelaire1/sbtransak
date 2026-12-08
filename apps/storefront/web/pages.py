@@ -97,7 +97,8 @@ def robots(request: HttpRequest) -> HttpResponse:
         "Disallow: /demande/",
         "Disallow: /paiement/",
         "Disallow: /webhooks/",
-        f"Disallow: /{settings.ADMIN_URL}",
+        # Jamais le chemin de l'admin Django (DJANGO_ADMIN_URL) : robots.txt est public, le publier
+        # annulerait l'intérêt d'un chemin non devinable.
         f"Sitemap: {base}/sitemap.xml",
         "",
     ]

@@ -1,9 +1,12 @@
-/* Point d'entrée Tailwind CSS 4. Compilé vers static/css/app.css (voir package.json). */
-@import "tailwindcss";
+/* Point d'entrée Tailwind CSS 4, compilé vers static/css/app.css par scripts/tailwind.sh (ou .ps1).
+   Ce fichier source reste hors de static/ : il ne doit pas être collecté par collectstatic.
+   source(none) : seules les sources déclarées ci-dessous sont analysées (sortie reproductible,
+   indépendante des dossiers locaux comme maquettes/). Les url() sont relatives à static/css/app.css. */
+@import "tailwindcss" source(none);
 
 @source "../../templates";
 @source "../../apps";
-@source "../js";
+@source "../../static/js";
 
 /* Polices auto-hébergées (pas d'appel à Google Fonts, RGPD). */
 @font-face {

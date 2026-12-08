@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import SplitResult, urlsplit
 
 from django.conf import settings
 from django.template.loader import render_to_string
@@ -25,10 +27,23 @@ class RenderedPdf:
     sha256: str
 
 
-def _static_only_fetcher():
-    from pathlib import Path
-    from urllib.parse import unquote, urlsplit
+def _local_path(parts: SplitResult) -> Path | None:
+    """Chemin local d'une URL `file:`, ou None si elle désigne une autre machine.
 
+    `Path.from_uri` gère les deux systèmes : `file:///C:/Dev/x` donne `C:\\Dev\\x` sous Windows et
+    `/C:/Dev/x` n'est jamais produit. Une URL avec un hôte (`file://serveur/partage`) est refusée
+    avant toute résolution, pour ne pas ouvrir de connexion réseau (partage SMB sous Windows).
+    Requête et fragment sont ignorés.
+    """
+    if parts.netloc not in ("", "localhost"):
+        return None
+    try:
+        return Path.from_uri(f"file://{parts.path}")
+    except ValueError:
+        return None
+
+
+def _static_only_fetcher():
     from weasyprint.urls import URLFetcher
 
     root = (Path(settings.BASE_DIR) / "static").resolve()
@@ -37,8 +52,8 @@ def _static_only_fetcher():
         def fetch(self, url, headers=None):
             parts = urlsplit(url)
             if parts.scheme == "file":
-                path = Path(unquote(parts.path)).resolve()
-                if path.is_relative_to(root):
+                path = _local_path(parts)
+                if path is not None and path.resolve().is_relative_to(root):
                     return super().fetch(url, headers)
             elif parts.scheme == "data":
                 return super().fetch(url, headers)
