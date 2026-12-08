@@ -15,3 +15,4 @@ boto3==1.44.19
 weasyprint==70.0  # 70.0 : corrige CVE-2026-49452, CVE-2026-55073, CVE-2026-106443
 openpyxl==3.1.5  # import et export Excel (.xlsx)
 defusedxml==0.7.1  # utilisé automatiquement par openpyxl : lecture XML sûre
+sentry-sdk==2.77.0  # suivi d'erreurs (config/sentry.py) ; 3.x à étudier, voir ce fichier

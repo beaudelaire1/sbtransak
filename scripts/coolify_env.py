@@ -9,7 +9,7 @@ Usage, sur un poste de confiance, depuis la racine du dépôt :
 - génère les secrets propres à l'environnement : DJANGO_SECRET_KEY, DJANGO_ADMIN_URL, FIELD_ENCRYPTION_KEYS
   et les mots de passe des rôles PostgreSQL sbt_owner et sbt_app ;
 - laisse à compléter ce qui vient de l'extérieur : hôte interne PostgreSQL (`A_RENSEIGNER`), compte SMTP
-  (vide : Coolify refuse de déployer sans), Stripe et S3 (vides tant qu'ils ne sont pas utilisés).
+  (vide : Coolify refuse de déployer sans), Sentry, Stripe et S3 (vides tant qu'ils ne sont pas utilisés).
 
 Ensuite :
 1. remplacer `A_RENSEIGNER` par l'hôte interne PostgreSQL et renseigner le compte SMTP ;
@@ -56,7 +56,14 @@ def build(env: str, domain: str) -> str:
         f"DJANGO_ADMIN_URL=admin-{secrets.token_hex(8)}/",
         f"SITE_URL={site}",
         "DJANGO_LOG_LEVEL=INFO",
+        "# 1 = Traefik seul. Passer à 2 au moment d'activer le proxy Cloudflare (nuage orange), après avoir",
+        "# réglé Traefik pour faire confiance aux adresses de Cloudflare (DEPLOYMENT.md, « Cloudflare »).",
         "TRUSTED_PROXY_COUNT=1",
+        "",
+        "# Suivi d'erreurs : DSN d'un projet Sentry de la région UE (ingest.de.sentry.io). Vide = inactif.",
+        "SENTRY_DSN=",
+        f"SENTRY_ENVIRONMENT={env}",
+        "SENTRY_TRACES_SAMPLE_RATE=0",
         "",
         "# PostgreSQL : <hôte> = hôte de « Postgres URL (internal) » de la ressource Coolify.",
         f"# Mots de passe à saisir dans psql : \\password sbt_owner -> {owner_pw}",

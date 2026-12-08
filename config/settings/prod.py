@@ -1,5 +1,7 @@
 """Production et staging. Toutes les valeurs sensibles sont obligatoires."""
 
+from config import sentry as _sentry
+
 from .base import *  # noqa: F403
 from .base import env
 
@@ -29,3 +31,11 @@ MAILERS["default"]["OPTIONS"].update(  # noqa: F405
 )
 # Préchargement HSTS : à activer seulement quand le domaine définitif et ses sous-domaines sont en HTTPS.
 SILENCED_SYSTEM_CHECKS = [*SILENCED_SYSTEM_CHECKS, "security.W021"]  # noqa: F405
+
+# Suivi d'erreurs (ARCHITECTURE §8.5) : inactif tant que SENTRY_DSN est vide. Voir config/sentry.py.
+SENTRY_ENABLED = _sentry.init(
+    dsn=env("SENTRY_DSN", default=""),
+    environment=env("SENTRY_ENVIRONMENT", default="production"),
+    release=env("SENTRY_RELEASE", default="") or env("SOURCE_COMMIT", default=""),
+    traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),
+)

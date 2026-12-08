@@ -20,7 +20,8 @@ def _parse(text: str) -> dict[str, str]:
 @pytest.mark.parametrize("env", ["staging", "production"])
 def test_every_compose_variable_is_provided(env):
     compose = (ROOT / "docker-compose.coolify.yml").read_text(encoding="utf-8")
-    expected = set(re.findall(r"\$\{([A-Z0-9_]+):[?-]", compose))
+    provided_by_coolify = {"SOURCE_COMMIT"}
+    expected = set(re.findall(r"\$\{([A-Z0-9_]+):[?-]", compose)) - provided_by_coolify
     values = _parse(coolify_env.build(env, "exemple.fr"))
     assert expected <= set(values)
     # Le compte SMTP reste vide : Coolify refuse alors de déployer tant qu'il n'est pas renseigné.
@@ -40,6 +41,7 @@ def test_hosts_and_fresh_secrets_per_environment():
     assert production["DATABASE_URL"].startswith("postgres://sbt_app:")
     assert production["DATABASE_MIGRATE_URL"].startswith("postgres://sbt_owner:")
     assert production["STRIPE_SECRET_KEY"] == ""
+    assert (staging["SENTRY_ENVIRONMENT"], production["SENTRY_ENVIRONMENT"]) == ("staging", "production")
 
 
 def test_refuses_bad_domain_and_existing_file(tmp_path):
