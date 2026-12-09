@@ -30,6 +30,7 @@ RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost DJANGO_ADMIN_URL
 RUN mkdir -p /app/media/public /app/media/private && chown -R app:app /app/media
 USER app
 EXPOSE 8000
+# Contrôle propre au rôle web ; worker, scheduler et migrate le désactivent (docker-compose.coolify.yml).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"
+  CMD ["python", "-m", "config.healthcheck", "healthz"]
 CMD ["gunicorn", "-c", "config/gunicorn.conf.py", "config.wsgi:application"]
