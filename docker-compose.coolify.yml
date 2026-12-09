@@ -65,6 +65,8 @@ services:
     command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py createcachetable"]
     restart: "no"
     exclude_from_hc: true
+    healthcheck:
+      disable: true  # pas de serveur HTTP : le contrôle de l'image ne vaut que pour web
 
   web:
     <<: *app
@@ -75,7 +77,8 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4).status == 200 else 1)"]
+      # Présente le premier nom de DJANGO_ALLOWED_HOSTS : inutile d'autoriser 127.0.0.1 (config/healthcheck.py).
+      test: ["CMD", "python", "-m", "config.healthcheck", "readyz"]
       interval: 30s
       timeout: 5s
       start_period: 20s
@@ -84,6 +87,8 @@ services:
   worker:
     <<: *app
     command: ["python", "manage.py", "db_worker"]
+    healthcheck:
+      disable: true  # pas de serveur HTTP : le contrôle de l'image ne vaut que pour web
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -91,6 +96,8 @@ services:
   scheduler:
     <<: *app
     command: ["python", "manage.py", "run_scheduler"]
+    healthcheck:
+      disable: true  # pas de serveur HTTP : le contrôle de l'image ne vaut que pour web
     depends_on:
       migrate:
         condition: service_completed_successfully
