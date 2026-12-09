@@ -25,3 +25,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 .dist/
+
+# Secrets locaux du déploiement (jeton API Coolify, clés de sauvegarde R2) : jamais dans Git.
+.coolify-token
+.r2-backup
