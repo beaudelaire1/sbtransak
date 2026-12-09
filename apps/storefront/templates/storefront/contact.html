@@ -1,6 +1,7 @@
 {% extends "layouts/public.html" %}
 {% block title %}Contact — {{ business.trade_name }}{% endblock %}
 {% block description %}Contactez {{ business.trade_name }} pour votre recherche de véhicule, de pièce automobile ou le transport de France vers la Guyane.{% endblock %}
+{% block head %}{% include "components/turnstile_script.html" %}{% endblock %}
 {% block content %}
 <section class="section pt-40">
   <div class="wrap grid gap-14 md:grid-cols-[1fr_1.15fr]">
@@ -54,6 +55,7 @@
     <div class="absolute -left-[9999px]" aria-hidden="true">
       <label for="{{ form.website.id_for_label }}">Ne pas remplir</label>{{ form.website }}
     </div>
+    {% include "components/turnstile.html" %}
     <button class="btn justify-self-start" type="submit">
       Envoyer ma demande <span aria-hidden="true">↗</span>
       <span class="htmx-indicator" aria-hidden="true">…</span>

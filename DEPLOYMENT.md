@@ -44,6 +44,7 @@ Sonde de santé Coolify : `/healthz` (vivant) et `/readyz` (base joignable, migr
 | `SENTRY_DSN` | DSN d'un projet Sentry de la région UE (`https://…@….ingest.de.sentry.io/…`) | non : suivi d'erreurs désactivé s'il est vide |
 | `SENTRY_ENVIRONMENT` | `staging` ou `production` | non, `production` par défaut |
 | `SENTRY_TRACES_SAMPLE_RATE` | `0` (erreurs seules) ; `0.05` pour échantillonner 5 % des requêtes | non, `0` par défaut |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | clés du widget Cloudflare Turnstile (`0x4AAAA…`) | non : contrôle anti-robot inactif si l'une manque |
 
 ## Mise en production d'une version
 
@@ -187,6 +188,27 @@ abus. À activer en deux temps, une fois le site stable sans lui.
 5. Contrôle : soumettre le formulaire de contact avec `X-Forwarded-For: 1.2.3.4` ; le journal d'audit doit
    enregistrer la vraie adresse, ni 1.2.3.4 ni une adresse de Cloudflare.
 6. Plages de Cloudflare : les revérifier chaque trimestre (Traefik et pare-feu).
+
+### 9. Anti-robot (Cloudflare Turnstile)
+
+Turnstile protège le formulaire de contact et les demandes depuis une fiche (rappel, essai, reprise), en
+plus du champ piège et des limites de débit déjà en place. Il ne dépend pas du proxy Cloudflare : il
+fonctionne en nuage gris.
+
+1. Cloudflare > Turnstile > Add widget : mode **Managed**, domaines `sbtransak-guyane.fr` et
+   `staging.sbtransak-guyane.fr` (un widget pour les deux, ou un par environnement).
+2. Copier la clé de site dans `TURNSTILE_SITE_KEY` et la clé secrète dans `TURNSTILE_SECRET_KEY` (Coolify,
+   cochée « secret »), redéployer. La CSP autorise alors `challenges.cloudflare.com` (script et cadre),
+   seulement si les deux clés sont présentes.
+3. Vérification côté serveur (`apps/core/integrations.py`) : jeton obligatoire, à usage unique, vérifié
+   après les autres champs ; le nom d'hôte renvoyé doit figurer dans `DJANGO_ALLOWED_HOSTS`.
+4. Panne de Cloudflare : après deux tentatives (même clé d'idempotence), la demande est **acceptée** et un
+   avertissement « Turnstile indisponible » est journalisé. Choix délibéré : ne pas perdre un client pour
+   une panne externe ; le champ piège et les limites de débit restent actifs.
+5. Non couvert : l'inscription et la connexion (allauth) restent protégées par la vérification de l'e-mail,
+   les limites de débit et le verrouillage de compte.
+6. Contrôle : envoyer le formulaire de contact en staging ; la demande doit apparaître dans `/gestion/`.
+   Envoyer `cf-turnstile-response=faux` avec curl : refus (HTTP 422).
 
 ### Services non retenus
 

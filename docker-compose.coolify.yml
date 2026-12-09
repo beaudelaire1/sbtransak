@@ -33,6 +33,8 @@ x-env: &env
   SENTRY_DSN: ${SENTRY_DSN:-}
   SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
   SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+  TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+  TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
   # Fourni par Coolify (« Include Source Commit in Build ») : version signalée à Sentry.
   SOURCE_COMMIT: ${SOURCE_COMMIT:-}
   # Fichiers : « s3 » recommandé (Netcup Object Storage ou autre S3 de l'UE). « local » = volume `media`.
