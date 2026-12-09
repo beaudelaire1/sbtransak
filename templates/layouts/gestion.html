@@ -85,7 +85,7 @@
         </div>
       </header>
       <main id="contenu" class="gestion-content" tabindex="-1">
-      {% include "components/messages.html" %}
+      {% include "components/messages.html" with in_gestion=True %}
       <div aria-live="polite" id="notifications" class="sr-only"></div>
       {% block before_content %}{% endblock %}{% block content %}{% endblock %}{% block after_content %}{% endblock %}
       </main>
