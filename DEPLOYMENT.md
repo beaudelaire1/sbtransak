@@ -130,6 +130,10 @@ Les certificats Let's Encrypt sont délivrés par Traefik dès que le DNS répon
 7. Premier déploiement : le service `migrate` applique les migrations, puis `web`, `worker` et `scheduler`
    démarrent. Contrôler `https://<domaine>/readyz`, puis créer le premier collaborateur depuis le terminal du
    service `web` : `python manage.py create_staff … --role SUPER_ADMIN --ref SA-001`.
+   Variante sans mot de passe saisi : ajouter `--invite` ; le collaborateur reçoit un lien à usage unique pour
+   choisir son mot de passe (lien valable seulement si `SITE_URL` pointe déjà vers ce serveur : en production,
+   l'envoyer après la bascule DNS), puis active sa double authentification sous 72 heures. Les suivants
+   s'invitent depuis Gestion › Collaborateurs.
 8. Contrôles de santé : seul `web` en a un (`python -m config.healthcheck readyz`, qui présente le premier nom
    de `DJANGO_ALLOWED_HOSTS` comme en-tête Host) ; `migrate`, `worker` et `scheduler` le désactivent. Ne pas
    ajouter `127.0.0.1` à `DJANGO_ALLOWED_HOSTS`.

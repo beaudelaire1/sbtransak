@@ -71,6 +71,66 @@ def invite_staff(
     return user
 
 
+@use_case(public=True, audit="staff.invite_console")
+def invite_staff_from_console(
+    ctx: UseCaseContext,
+    *,
+    email: str,
+    employee_reference: str,
+    roles: list[str],
+    first_name: str = "",
+    last_name: str = "",
+) -> User:
+    """Invitation par e-mail depuis la console du serveur (`manage.py create_staff --invite`).
+
+    Réservé à l'exploitant qui a accès au terminal du conteneur, notamment pour le premier super
+    administrateur, que personne ne peut encore inviter depuis /gestion/. Jamais branché à une vue.
+    Aucun mot de passe n'est saisi ni transmis : le compte n'en a pas d'utilisable tant que son
+    titulaire ne l'a pas choisi avec le lien reçu (comme `invite_staff`), puis la 2FA est exigée.
+    Un compte existant (inscrit comme client, par exemple) est promu, sauf s'il a déjà une 2FA :
+    le titulaire a alors un mot de passe et ne doit pas en perdre l'usage.
+    """
+    from allauth.mfa.utils import is_mfa_enabled
+
+    email = email.strip().lower()
+    roles = sorted(set(roles))
+    unknown = set(roles) - set(Role.values)
+    if not roles or unknown:
+        raise BusinessRuleViolation("unknown_role", "Indiquez au moins un rôle valide.")
+    ref = employee_reference.strip().upper()
+    user = User.objects.select_for_update().filter(email__iexact=email).first()
+    if StaffProfile.objects.filter(employee_reference=ref).exclude(user=user).exists():
+        raise BusinessRuleViolation("ref_taken", "Ce matricule est déjà utilisé.")
+    if user is None:
+        user = User.objects.create_user(
+            email, None, first_name=first_name.strip(), last_name=last_name.strip()
+        )
+    elif is_mfa_enabled(user):
+        raise BusinessRuleViolation(
+            "mfa_active",
+            "Ce compte a déjà une double authentification : utilisez create_staff sans --invite.",
+        )
+    else:
+        user.set_unusable_password()
+        user.save(update_fields=["password", "updated_at"])
+        revoke_sessions(user)
+    EmailAddress.objects.update_or_create(
+        user=user, email=email, defaults={"verified": True, "primary": True}
+    )
+    StaffProfile.objects.update_or_create(
+        user=user,
+        defaults={
+            "employee_reference": ref,
+            "is_active": True,
+            "mfa_enrollment_until": mfa_enrollment_deadline(),
+        },
+    )
+    _apply_roles(user, roles)
+    ctx.emit(StaffInvited(user_id=user.pk, invited_by_id=None))
+    ctx.audit(user, email=email, roles=roles, employee_reference=ref, channel="console")
+    return user
+
+
 @use_case(permission="identity.manage_users", audit="staff.update_roles")
 def update_staff_roles(ctx: UseCaseContext, *, user_id, roles: list[str], department: str) -> User:
     user = User.objects.select_for_update().get(pk=user_id, staff_profile__isnull=False)
