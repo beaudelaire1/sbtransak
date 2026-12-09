@@ -1,0 +1,7 @@
+{% comment %}Vérification anti-robot Cloudflare Turnstile, affichée seulement si les clés sont configurées.
+Rendu explicite par static/js/app.js (chargement initial et après chaque remplacement htmx).{% endcomment %}
+{% if form.turnstile_site_key %}
+<div class="field">
+  <div data-turnstile-sitekey="{{ form.turnstile_site_key }}"></div>
+</div>
+{% endif %}
