@@ -69,9 +69,10 @@ document.addEventListener("alpine:init", () => {
   window.Alpine.data("flash", () => ({
     show: true,
     init() {
-      setTimeout(() => {
-        this.show = false;
-      }, 7000);
+      setTimeout(() => this.hide(), 7000);
+    },
+    hide() {
+      this.show = false;
     },
   }));
 

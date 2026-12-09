@@ -115,3 +115,18 @@ def test_django_superuser_without_staff_profile_gets_an_explicit_refusal(client)
     assert response.status_code == 403
     assert "Espace réservé aux collaborateurs" in html and "root@example.test" in html
     assert "profil collaborateur actif" in html
+
+
+def test_refusal_page_hides_pending_notifications(client, customer):
+    """Régression : « Connexion réussie » s'affichait par-dessus le « 403 » de la page de refus."""
+    client.post(reverse("account_login"), {"login": customer.email, "password": PASSWORD})
+    html = client.get("/gestion/").content.decode()
+    assert "Espace réservé aux collaborateurs" in html and "réussie" not in html
+    assert "réussie" not in client.get("/").content.decode()  # consommée, pas reportée
+
+
+def test_notifications_are_a_dismissible_corner_stack():
+    from django.template.loader import render_to_string
+
+    html = render_to_string("components/messages.html", {"messages": ["Bonjour"]})
+    assert "max-w-sm" in html and 'aria-label="Fermer la notification"' in html and '@click="hide"' in html
