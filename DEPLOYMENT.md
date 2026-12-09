@@ -278,6 +278,12 @@ abus. À activer en deux temps, une fois le site stable sans lui.
 - **Dépendances** : l'image installe `requirements/base.lock` avec `--require-hashes`. Après toute
   modification de `requirements/base.txt`, régénérer le verrou (commande en tête du fichier) et le versionner.
   L'image de base Python est figée par empreinte dans le `Dockerfile` : la mettre à jour volontairement.
+- **Architecture** : le serveur Netcup de production est en **ARM64 (aarch64)**. L'empreinte de l'image de base
+  désigne un index multi-architecture (amd64 et arm64) et le verrou contient les empreintes de toutes les
+  roues publiées. Après chaque régénération du verrou, vérifier qu'il s'installe sur ARM64 :
+  `pip download --only-binary=:all: --platform manylinux_2_28_aarch64 --platform manylinux_2_17_aarch64
+  --python-version 3.14 --implementation cp --abi cp314 --require-hashes -r requirements/base.lock -d <dossier>`
+  (vérifié le 9 décembre 2026 : 45 paquets).
 - **Journaux d'accès** : les jetons des liens de paiement, des fichiers privés, de réinitialisation de mot de
   passe et de confirmation d'e-mail sont masqués (`config/gunicorn.conf.py`).
 - **Paiement en ligne** : un événement Stripe dont le traitement échoue est retraité au renvoi suivant de
