@@ -37,6 +37,7 @@ def order(boss):
 @pytest.fixture
 def stripe_on(settings, boss):
     settings.STRIPE_SECRET_KEY = "sk_test_x"
+    settings.STRIPE_PUBLISHABLE_KEY = "pk_test_x"
     settings.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET
     gate = core.get_gate("D-04")
     core.decide_gate(boss, code="D-04", decision="Stripe Checkout", expected_version=gate.version)
@@ -79,14 +80,27 @@ def test_checkout_then_signed_webhook_records_payment_once(client, order, stripe
     body = page.content.decode()
     assert "par carte" in body and "100,00" in body
     fake = mock.Mock(status_code=200)
-    fake.json.return_value = {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/pay/cs_test_1"}
+    fake.json.return_value = {"id": "cs_test_1", "client_secret": "cs_test_1_secret_abc"}
     with mock.patch("requests.post", return_value=fake) as post:
         response = client.post(reverse("storefront:payment", args=[token]))
-    assert response.status_code == 302 and response["Location"].startswith("https://checkout.stripe.com/")
+    # Aucune redirection : le formulaire de carte s'affiche dans notre page, à la charte du site.
+    html = response.content.decode()
+    assert response.status_code == 200 and 'id="payment-element"' in html
+    assert 'data-client-secret="cs_test_1_secret_abc"' in html and 'data-stripe-key="pk_test_x"' in html
+    assert '<script src="https://js.stripe.com/endive/stripe.js"></script>' in html
+    csp = response["Content-Security-Policy"]
+    assert "https://js.stripe.com" in csp and "frame-src" in csp and "https://api.stripe.com" in csp
     sent = post.call_args.kwargs["data"]
+    assert sent["ui_mode"] == "elements" and "success_url" not in sent
+    assert sent["return_url"].endswith(
+        reverse("storefront:payment_success", args=[token]) + "?session_id={CHECKOUT_SESSION_ID}"
+    )
+    assert post.call_args.kwargs["headers"]["Stripe-Version"] == "2026-11-18.endive"
     assert sent["line_items[0][price_data][unit_amount]"] == "10000" and sent["client_reference_id"] == str(
         order.id
     )
+    # Le reste du site garde la politique stricte, sans Stripe.
+    assert "stripe" not in client.get(reverse("storefront:home"))["Content-Security-Policy"]
 
     # Le retour navigateur n'enregistre rien.
     client.get(reverse("storefront:payment_success", args=[token]))
@@ -135,7 +149,7 @@ def test_webhook_unavailable_without_keys(client):
 
 def _checkout(client, order, session_id):
     fake = mock.Mock(status_code=200)
-    fake.json.return_value = {"id": session_id, "url": f"https://checkout.stripe.com/c/pay/{session_id}"}
+    fake.json.return_value = {"id": session_id, "client_secret": f"{session_id}_secret_x"}
     with mock.patch("requests.post", return_value=fake) as post:
         response = client.post(reverse("storefront:payment", args=[billing.payment_token(order.id)]))
     return response, post
@@ -154,7 +168,9 @@ def _webhook(client, event):
 def test_new_checkout_closes_the_previous_open_session(client, order, stripe_on):
     _checkout(client, order, "cs_first")
     response, post = _checkout(client, order, "cs_second")
-    assert response.status_code == 302
+    assert (
+        response.status_code == 200 and 'data-client-secret="cs_second_secret_x"' in response.content.decode()
+    )
     urls = [c.args[0] for c in post.call_args_list]
     assert urls[0].endswith("/checkout/sessions/cs_first/expire") and urls[1].endswith("/checkout/sessions")
     statuses = dict(OnlinePayment.objects.values_list("session_id", "status"))

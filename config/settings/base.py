@@ -265,12 +265,24 @@ SECURE_CSP = {
     "img-src": [CSP.SELF, "data:", *CSP_IMAGE_HOSTS],
     "font-src": [CSP.SELF],
     "connect-src": [CSP.SELF],
-    # Paiement en ligne : la page de paiement redirige vers Stripe Checkout (D-04).
-    "form-action": [CSP.SELF, "https://checkout.stripe.com"],
+    "form-action": [CSP.SELF],
     "frame-ancestors": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "object-src": [CSP.NONE],
     "report-uri": ["/securite/csp/"],  # violations journalisées (core.web.public.csp_report)
+}
+
+# Page de paiement uniquement (formulaire de carte Stripe intégré) : hôtes exigés par Stripe.js.
+# https://docs.stripe.com/security/guide (Content Security Policy › Stripe.js et Link)
+STRIPE_JS_URL = "https://js.stripe.com/endive/stripe.js"
+_STRIPE_FRAMES = ["https://js.stripe.com", "https://*.js.stripe.com", "https://hooks.stripe.com"]
+_LINK = ["https://link.com", "https://*.link.com"]
+PAYMENT_CSP = {
+    **SECURE_CSP,
+    "script-src": [CSP.SELF, CSP.NONCE, "https://js.stripe.com", "https://*.js.stripe.com"],
+    "frame-src": [*_STRIPE_FRAMES, *_LINK],
+    "connect-src": [CSP.SELF, "https://api.stripe.com", *_LINK],
+    "img-src": [*SECURE_CSP["img-src"], "https://*.stripe.com", "https://*.link.com"],
 }
 
 # E-mail (port EmailSender, ARCHITECTURE.md §5.14). Réglage MAILERS de Django 6.1.
@@ -294,6 +306,7 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Adresse publique du site, utilisée pour les liens absolus des e-mails (sans / final).
 # Paiement en ligne (D-04). Vides : paiement en ligne masqué et refusé côté serveur.
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")  # publique : servie à la page de paiement
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000").rstrip("/")
 

@@ -165,3 +165,13 @@ Les secrets vivent dans les variables d'environnement Coolify ; le fichier compo
 - **Verrouillage par compte** (5 échecs en 5 minutes) : conservé volontairement. Il protège contre la force
   brute ; le revers (un tiers peut bloquer un compte 5 minutes) est accepté, la réinitialisation par e-mail
   restant possible.
+
+## Paiement par carte intégré à la page (2026-12-11)
+
+- Demande du client : aucune rupture de charte au paiement. Stripe Checkout passe en mode intégré
+  (`ui_mode=elements`, API `2026-11-18.endive`) : le formulaire de carte (Payment Element) s'affiche dans
+  notre page `/paiement/<jeton>/`, habillé en noir et or (Appearance API, `static/js/payment.js`).
+- La carte reste saisie dans des cadres servis par Stripe (PCI SAQ A) ; 3-D Secure et Link sont gérés par Stripe.js.
+- La politique CSP n'est élargie aux hôtes Stripe que sur la page de paiement (`PAYMENT_CSP`, `csp_override`).
+- Le règlement n'est toujours créé que par le webhook signé ; `return_url` mène à la page « merci ».
+- Polices : le formulaire utilise Inter si elle est installée, sinon la police système (pas de Google Fonts, RGPD).

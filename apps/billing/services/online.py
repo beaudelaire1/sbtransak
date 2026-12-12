@@ -49,8 +49,8 @@ def amount_due_online(order_id: UUID) -> Decimal:
 
 
 @use_case(public=True, audit="billing.online_payment.start")
-def start_checkout(ctx: UseCaseContext, *, order_id: UUID, success_url: str, cancel_url: str) -> str:
-    """Ouvre une session de paiement pour le reste à payer ; renvoie l'adresse de la page du prestataire."""
+def start_checkout(ctx: UseCaseContext, *, order_id: UUID, return_url: str) -> str:
+    """Ouvre une session de paiement pour le reste à payer ; renvoie le `client_secret` du formulaire."""
     if not core.is_gate_decided("D-04"):
         raise GateNotDecided("D-04")
     gateway = payment_gateway()
@@ -70,13 +70,12 @@ def start_checkout(ctx: UseCaseContext, *, order_id: UUID, success_url: str, can
         label=f"Commande {order.number}",
         amount_cents=int(due * 100),
         email=customer.email,
-        success_url=success_url,
-        cancel_url=cancel_url,
+        return_url=return_url,
         idempotency_key=f"checkout:{order_id}:{uuid4()}",
     )
     OnlinePayment.objects.create(session_id=session.session_id, order_id=order_id, amount=due)
     ctx.audit(("sales.Order", str(order_id)), session=session.session_id, amount=str(due))
-    return session.url
+    return session.client_secret
 
 
 def _close_open_sessions(gateway, order_id: UUID) -> None:

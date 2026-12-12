@@ -36,7 +36,7 @@ Sonde de santé Coolify : `/healthz` (vivant) et `/readyz` (base joignable, migr
 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | stockage objet compatible S3 dans l'UE | si `FILE_STORAGE=s3` |
 | `S3_PUBLIC_BUCKET`, `S3_PRIVATE_BUCKET` | deux compartiments : photos publiques, documents privés (lecture refusée au public) | si `FILE_STORAGE=s3` |
 | `FIELD_ENCRYPTION_KEYS` | `1:<clé base64 de 32 octets>` ; rotation : `2:<nouvelle>,1:<ancienne>` (la première chiffre, toutes déchiffrent) | oui (identités du registre, AES-GCM) |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | clé secrète `sk_live_…` et secret de signature `whsec_…` du point de terminaison | non : paiement en ligne masqué et refusé tant qu'ils manquent ou que D-04 n'est pas tranchée |
+| `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | clé publiable `pk_live_…` (servie à la page de paiement), clé secrète `sk_live_…` et secret de signature `whsec_…` du point de terminaison | non : paiement en ligne masqué et refusé tant qu'ils manquent ou que D-04 n'est pas tranchée |
 | `S3_PUBLIC_DOMAIN` | domaine public des photos (CDN), ajouté automatiquement à la CSP | non |
 | `TRUSTED_PROXY_COUNT` | `1` (Traefik seul) ; `2` si un CDN ou relais est placé devant Traefik | non, `1` par défaut en production |
 | `ACCEPT_INCOMING_REQUEST_ID` | `true` seulement si le proxy pose lui-même `X-Request-ID` | non, `false` par défaut |
@@ -103,7 +103,7 @@ Premier collaborateur : `python manage.py create_staff … --role SUPER_ADMIN --
 - Moyens de paiement au comptoir : cocher ceux qui sont acceptés (D-05). Aucun n'est actif par défaut.
 - Stripe : créer dans le tableau de bord Stripe un point de terminaison `https://<domaine>/webhooks/stripe/`
   abonné à `checkout.session.completed`, `checkout.session.async_payment_succeeded` et
-  `checkout.session.expired` ; saisir dans Coolify `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` (secrets),
+  `checkout.session.expired` ; saisir dans Coolify `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` (secrets),
   redéployer, puis trancher D-04. Le règlement n'est créé qu'à réception du webhook signé.
 - Devis et factures sont stockés dans le compartiment privé avec leur empreinte SHA-256 ; une facture émise est
   protégée contre toute modification par des déclencheurs en base.
@@ -131,7 +131,6 @@ Premier collaborateur : `python manage.py create_staff … --role SUPER_ADMIN --
 
 - 2026-12-05 : `openpyxl==3.1.5` et `defusedxml==0.7.1` (imports et exports Excel). L'image les installe via
   `requirements/base.txt` ; en développement local : `pip install -r requirements/base.txt`.
-
 
 ## Sécurité : correctifs de l'audit du 6 décembre 2026
 
