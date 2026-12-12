@@ -23,3 +23,5 @@ LOGGING["handlers"]["console"]["formatter"] = "plain"  # noqa: F405
 WHITENOISE_USE_FINDERS = True
 WHITENOISE_AUTOREFRESH = True
 FIELD_ENCRYPTION_KEYS = "1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="  # clé de test uniquement
+# Aucune plateforme de facturation électronique en test : aucun appel réseau, quel que soit le .env.
+INVOICING = {"FACTURX_PROFILE": "EN16931", "PDP": {"PROVIDER": "", "SANDBOX": True}}  # noqa: F405

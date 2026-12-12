@@ -127,10 +127,31 @@ Premier collaborateur : `python manage.py create_staff … --role SUPER_ADMIN --
 - Budgets de performance (§13.1) à mesurer en staging : p95 < 500 ms sur les pages de gestion, dont
   `/gestion/indicateurs/`.
 
+## Factures Factur-X et facture électronique (2026-12-12)
+
+- Chaque facture, facture d'acompte et avoir émis est un PDF Factur-X (PDF/A-3 avec `factur-x.xml`, profil
+  EN 16931) ; l'empreinte SHA-256 scellée est celle de ce fichier final. Rien à configurer.
+- Migrations : `einvoicing` 0001 et 0002 (journal de cycle de vie en ajout seul, déclencheur PostgreSQL).
+- Dépôt sur une plateforme agréée : désactivé par défaut. Pour l'activer, saisir dans Coolify
+  `EINVOICING_PDP_PROVIDER` (`b2brouter` ou `iopole`), `EINVOICING_PDP_SANDBOX` (`true` tant que la
+  plateforme n'a pas validé le compte), puis, en secrets, les accès de la plateforme
+  (`EINVOICING_PDP_API_KEY` et `EINVOICING_PDP_ACCOUNT_ID` pour B2Brouter ; `EINVOICING_PDP_OAUTH_CLIENT_ID`
+  et `EINVOICING_PDP_OAUTH_CLIENT_SECRET` pour IOPOLE) et `EINVOICING_PDP_WEBHOOK_SECRET`. Optionnels :
+  `EINVOICING_PDP_BASE_URL`, `EINVOICING_PDP_API_VERSION`, `EINVOICING_PDP_TOKEN_PATH`,
+  `EINVOICING_PDP_API_PREFIX`, `EINVOICING_PDP_TIMEOUT_SECONDS`, `EINVOICING_PDP_RETRY_MAX_ATTEMPTS`.
+- Seules les factures à un client identifié par un SIRET sont déposées (B2B), par la tâche
+  `apps.einvoicing.tasks.transmit_invoice` programmée après l'émission. Les ventes aux particuliers ne
+  sont pas déposées.
+- Notifications de la plateforme : déclarer `https://<domaine>/webhooks/facturation/<plateforme>/`
+  (ex. `/webhooks/facturation/b2brouter/`), signées HMAC-SHA256 avec le secret ci-dessus. Sans plateforme
+  configurée, la route répond 404.
+
 ## Dépendances ajoutées
 
 - 2026-12-05 : `openpyxl==3.1.5` et `defusedxml==0.7.1` (imports et exports Excel). L'image les installe via
   `requirements/base.txt` ; en développement local : `pip install -r requirements/base.txt`.
+- 2026-12-12 : `pikepdf==10.18.4` (XML joint au PDF/A-3) et `lxml==6.2.1` (XML CII), plus `packaging==26.4`
+  tiré par pikepdf. Verrou `requirements/base.lock` régénéré avec empreintes (autres versions inchangées).
 
 ## Sécurité : correctifs de l'audit du 6 décembre 2026
 

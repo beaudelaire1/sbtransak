@@ -19,10 +19,11 @@ from apps.billing.events import InvoiceIssued
 from apps.billing.models import Invoice, InvoiceLine
 from apps.core import api as core
 from apps.core import time
-from apps.core.errors import BusinessRuleViolation, GateNotDecided
+from apps.core.errors import BusinessRuleViolation
 from apps.core.money import round_cents
 from apps.core.sequences import next_number
 from apps.core.usecase import UseCaseContext, use_case
+from apps.einvoicing import api as einvoicing
 from apps.parties import api as parties
 from apps.sales import api as sales
 
@@ -353,18 +354,23 @@ def _prefix(kind: str) -> str:
 
 
 def issuance_problems() -> list[str]:
-    """Préalables à l'émission (§7.7, BIL-12) : D-11 et D-12 tranchées, préfixes et vendeur renseignés."""
-    problems = []
-    for code, label in (("D-11", "fiscalité"), ("D-12", "facturation et caisse")):
-        if not core.is_gate_decided(code):
-            problems.append(f"Décision {code} ({label}) à trancher dans les paramètres.")
+    """Données indispensables à une facture valable (§7.7, BIL-12) : préfixes et identité du vendeur.
+
+    La facturation ne dépend d'aucun verrou : la TVA et la numérotation sont réglées par la direction
+    dans Paramètres (DECISIONS.md, « Facturation sans verrou D-11 / D-12 »).
+    """
+    where = "dans Paramètres › Entreprise"
     s = core.sales_settings()
-    if not (s.invoice_prefix and s.deposit_prefix and s.credit_note_prefix):
-        problems.append("Préfixes de numérotation (factures, acomptes, avoirs) à saisir dans les paramètres.")
     seller = core.seller_identity()
-    if not (seller["legal_name"] and seller["siret"] and seller["address"]):
-        problems.append("Raison sociale, SIRET et adresse de l'entreprise à compléter dans les paramètres.")
-    return problems
+    checks = (
+        (s.invoice_prefix, "le préfixe des factures (ex. FAC)"),
+        (s.deposit_prefix, "le préfixe des factures d'acompte"),
+        (s.credit_note_prefix, "le préfixe des avoirs (ex. AV)"),
+        (seller["legal_name"], "la raison sociale"),
+        (seller["siret"], "le SIRET"),
+        (seller["address"], "l'adresse de l'entreprise"),
+    )
+    return [f"Renseignez {label} {where}." for value, label in checks if not value]
 
 
 def _mentions(invoice: Invoice, customer: dict) -> str:
@@ -379,6 +385,96 @@ def _mentions(invoice: Invoice, customer: dict) -> str:
     return "\n".join(p for p in parts if p)
 
 
+DOC_LABELS = {"INVOICE": "Facture", "DEPOSIT": "Facture d'acompte", "CREDIT_NOTE": "Avoir"}
+
+
+def pdf_context(invoice: Invoice, lines: list[InvoiceLine], order) -> dict:
+    """Contexte du PDF figé : identités et mentions viennent des instantanés de la facture."""
+    from apps.billing.domain.amount_words import amount_in_words
+    from apps.billing.models import METHODS
+    from apps.billing.services.payments import net_paid
+
+    settings = core.sales_settings()
+    due = invoice.total - invoice.deducted_deposits
+    vat: dict[Decimal, dict[str, Decimal]] = {}
+    for line in lines:
+        bucket = vat.setdefault(line.tax_rate, {"rate": line.tax_rate, "base": ZERO, "tax": ZERO})
+        bucket["base"] += line.line_net
+        bucket["tax"] += line.line_tax
+    is_credit = invoice.kind == Invoice.Kind.CREDIT_NOTE
+    methods = dict(METHODS)
+    return {
+        "invoice": invoice,
+        "lines": lines,
+        "order": order,
+        "doc_label": DOC_LABELS[invoice.kind],
+        "is_credit": is_credit,
+        "due": due,
+        "net_total": invoice.subtotal - invoice.discount_total,
+        "vat_breakdown": [vat[r] for r in sorted(vat, reverse=True)],
+        "amount_words": amount_in_words(due),
+        # « Réglée » : acompte (BIL-05 : il documente un acompte encaissé) ou commande soldée à l'émission.
+        "settled": invoice.kind == Invoice.Kind.DEPOSIT
+        or (not is_credit and net_paid(invoice.order_id) >= order.total),
+        "payment_methods": [methods[m] for m in settings.payment_methods if m in methods],
+        "tax_exemption_text": settings.tax_exemption_text,
+        "business": core.business_info(),
+        "settings": settings,
+    }
+
+
+TYPE_CODES = {"INVOICE": "380", "DEPOSIT": "386", "CREDIT_NOTE": "381"}
+
+
+def _trade_party(snapshot: dict, *, seller: bool) -> einvoicing.TradeParty:
+    name = snapshot.get("legal_name") if seller else (snapshot.get("company_name") or snapshot.get("name"))
+    return einvoicing.TradeParty(
+        name=name or "",
+        trade_name=snapshot.get("trade_name", "") if seller else "",
+        siret=snapshot.get("siret") or "",
+        vat_number=snapshot.get("vat_number") or "",
+        email=snapshot.get("email") or "",
+        address=einvoicing.PostalAddress.from_lines(snapshot.get("address") or []),
+    )
+
+
+def einvoice_document(invoice: Invoice, lines: list[InvoiceLine], order) -> einvoicing.EInvoice:
+    """Document figé transmis à `einvoicing` : instantanés de la facture, sans accès à nos modèles."""
+    settings = core.sales_settings()
+    credited = invoice.credited_invoice if invoice.credited_invoice_id else None
+    return einvoicing.EInvoice(
+        invoice_id=invoice.pk,
+        number=invoice.number,
+        type_code=TYPE_CODES[invoice.kind],
+        issue_date=invoice.issue_date,
+        due_date=None if invoice.kind == Invoice.Kind.CREDIT_NOTE else invoice.due_date,
+        seller=_trade_party(invoice.seller_snapshot, seller=True),
+        buyer=_trade_party(invoice.customer_snapshot, seller=False),
+        lines=tuple(
+            einvoicing.EInvoiceLine(
+                description=line.description_snapshot,
+                seller_reference=line.sku_snapshot,
+                quantity=line.quantity,
+                unit_price=line.unit_price,
+                discount_amount=line.discount_amount,
+                net_amount=line.line_net,
+                tax_rate=line.tax_rate,
+                tax_amount=line.line_tax,
+            )
+            for line in lines
+        ),
+        tax_total=invoice.tax_total,
+        grand_total=invoice.total,
+        prepaid_amount=invoice.deducted_deposits,
+        payment_terms=settings.payment_terms,
+        tax_exemption_text=settings.tax_exemption_text,
+        notes=tuple(m for m in invoice.legal_mentions.splitlines() if m.strip()),
+        order_reference=order.number,
+        preceding_invoice_number=credited.number if credited else "",
+        preceding_invoice_date=credited.issue_date if credited else None,
+    )
+
+
 @use_case(permission="billing.issue_invoice", audit="billing.invoice.issue")
 def issue_invoice(ctx: UseCaseContext, *, invoice_id: UUID) -> Invoice:
     """BIL-02 : numéro continu, gel, PDF et empreinte SHA-256, en une seule transaction."""
@@ -388,11 +484,7 @@ def issue_invoice(ctx: UseCaseContext, *, invoice_id: UUID) -> Invoice:
 
     problems = issuance_problems()
     if problems:
-        raise (
-            GateNotDecided("D-12")
-            if not core.is_gate_decided("D-12")
-            else BusinessRuleViolation("issuance_blocked", " ".join(problems))
-        )
+        raise BusinessRuleViolation("issuance_blocked", " ".join(problems))
     invoice = Invoice.objects.get(pk=invoice_id)
     lock_order(invoice.order_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
@@ -425,25 +517,24 @@ def issue_invoice(ctx: UseCaseContext, *, invoice_id: UUID) -> Invoice:
     invoice.customer_snapshot = parties.snapshot(invoice.customer_id)
     invoice.legal_mentions = _mentions(invoice, invoice.customer_snapshot)
     order = sales.order(invoice.order_id)
-    pdf = render_pdf(
-        "billing/pdf/invoice.html",
-        {
-            "invoice": invoice,
-            "lines": lines,
-            "order": order,
-            "due": invoice.total - invoice.deducted_deposits,
-            "business": core.business_info(),
-            "settings": core.sales_settings(),
-        },
+    rendered = render_pdf(
+        "billing/pdf/invoice.html", pdf_context(invoice, lines, order), pdf_variant="pdf/a-3b"
     )
+    # Factur-X : XML CII joint au PDF/A-3 AVANT l'empreinte. Une erreur annule toute l'émission
+    # (transaction du cas d'utilisation) : aucun numéro consommé, aucune facture à moitié émise.
+    document = einvoice_document(invoice, lines, order)
+    try:
+        facturx = einvoicing.build_facturx(rendered.content, document)
+    except einvoicing.EInvoiceError as exc:
+        raise BusinessRuleViolation("facturx_invalid", f"Facture électronique impossible : {exc}") from exc
     stored = store_file(
-        CleanFile(content=pdf.content, mime_type="application/pdf", sha256=pdf.sha256),
+        CleanFile(content=facturx.pdf, mime_type="application/pdf", sha256=facturx.sha256),
         bucket="private",
         owner_module="billing",
         original_name=f"{invoice.number}.pdf",
         prefix="invoices",
     )
-    invoice.pdf, invoice.pdf_sha256 = stored, pdf.sha256
+    invoice.pdf, invoice.pdf_sha256 = stored, facturx.sha256
     invoice.issued_at, invoice.issued_by = time.now(), ctx.actor
     invoice.save(
         update_fields=[
@@ -452,6 +543,7 @@ def issue_invoice(ctx: UseCaseContext, *, invoice_id: UUID) -> Invoice:
         ]
     )  # fmt: skip
     invoice.transition_to(InvoiceStatus.ISSUED, ctx=ctx)
+    einvoicing.register_issued(document, facturx, file_id=stored.pk, actor_id=getattr(ctx.actor, "pk", None))
     ctx.emit(
         InvoiceIssued(
             invoice_id=invoice.pk, number=invoice.number, kind=invoice.kind, order_id=invoice.order_id

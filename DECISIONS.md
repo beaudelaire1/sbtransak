@@ -224,3 +224,49 @@ Les secrets vivent dans les variables d'environnement Coolify ; le fichier compo
   (« Renseignez le SIRET dans Paramètres › Entreprise. »).
 - Écran Paramètres : D-11 et D-12 s'affichent « Réglée par la direction », avec le renvoi vers le réglage ;
   elles ne comptent plus parmi les décisions en attente du tableau de bord. SPEC.md n'est pas modifié.
+
+## Factures : mise en forme et Factur-X repris du studio (2026-12-12)
+
+- Demande du client : reprendre et adapter les modules `factures` (mise en forme) et `einvoicing`
+  (facture électronique) du projet Trait d'Union Studio. Le projet du studio n'est pas modifié.
+- Mise en forme : `billing/pdf/invoice.html` suit la structure du gabarit du studio (en-tête, bandeau
+  dates et montant, blocs vendeur et client, statut, tableau des lignes, ventilation de TVA, totaux et
+  montant en toutes lettres, conditions de paiement, mentions, pied de page). Couleurs et polices SB Transak
+  (noir #07080A, or #D6A53A, Space Grotesk et Inter servies depuis `static/`), logo texte « SB TRANSAK
+  GUYANE » faute de fichier logo. Pied de page répété sur chaque page avec la pagination ; l'en-tête du
+  tableau se répète. Même gabarit pour facture, facture d'acompte et avoir. Aucun nom, logo ni couleur du
+  studio. Le gabarit commun `pdf/base.html` (devis, bon de commande, livre de police) n'est pas touché.
+- Nouveau module `apps.einvoicing` (couche juste au-dessus de `core`, dont il dépend seul). Complément à
+  ARCHITECTURE §4.2, qui n'est pas modifié : `billing` dépend de `einvoicing` ; contrats import-linter
+  ajoutés (couche, « einvoicing ne dépend que de core », « façade api.py seulement ») et
+  `tests/architecture` mis à jour. `billing` construit un document figé (`EInvoice`) à partir des
+  instantanés de la facture ; `einvoicing` ne lit jamais les modèles de facturation.
+- Émission : le PDF est rendu en PDF/A-3b, le XML CII y est joint (`factur-x.xml`, relation Alternative,
+  métadonnées XMP Factur-X), puis l'empreinte SHA-256 est calculée sur ce fichier final et scellée. Toute
+  erreur de génération annule l'émission : aucun numéro consommé, aucune facture à moitié émise. Un
+  document incohérent (totaux du XML différents de ceux imprimés, catégorie hors champ mêlée à un taux)
+  est refusé avec un message clair.
+- TVA du XML déduite des Paramètres, sans nouveau blocage : taux > 0 → catégorie S ; taux 0 avec la
+  mention « art. 294 » → catégorie O, motif VATEX-EU-O et la mention en clair (Guyane) ; « art. 293 B » →
+  E, VATEX-EU-79-C ; autre mention → E avec la mention. Corrections par rapport au studio : motif en clair
+  et code VATEX dans leurs champs respectifs, ni taux ni N° de TVA en catégorie O, référence à la facture
+  d'origine sur l'avoir, remise de ligne en remise de ligne.
+- Journal de cycle de vie en ajout seul, chaîné par SHA-256 (refus du modèle et déclencheur PostgreSQL) ;
+  premier événement « Émise » à l'émission.
+- Plateformes agréées (B2Brouter, IOPOLE) reprises, désactivées par défaut (`EINVOICING_PDP_PROVIDER`
+  vide) : aucun appel réseau sans configuration. Configurées, elles reçoivent les factures B2B (client avec
+  SIRET) après l'émission ; leurs notifications signées arrivent sur `/webhooks/facturation/<plateforme>/`.
+- Contrôleur de conformité du studio repris (EN 16931, totaux, identifiants, catégories), complété par
+  BR-S-2, BR-O-2 et BR-E-10 / BR-O-10.
+- Non repris : synchronisation Stripe du studio, profils clients du studio, générateur UBL.
+- Limites connues :
+  - conformité PDF/A-3b non garantie sans un passage par veraPDF (non installé) ;
+  - pas de générateur UBL (seul le CII est produit ; le contrôleur sait lire l'UBL) ;
+  - le XML n'est pas validé contre le XSD ni le Schematron officiels EN 16931 : la conformité est obtenue
+    par construction et par le contrôleur interne ;
+  - au taux normal, la règle BR-S-2 exige le N° de TVA du vendeur (Paramètres › Entreprise), aujourd'hui
+    vide : sans lui, le contrôleur signale la facture non conforme, sans bloquer l'émission ;
+  - la TVA par taux est la somme des TVA de ligne arrondies (celle imprimée) ; un écart d'un centime avec
+    base × taux reste possible sur de nombreuses lignes ;
+  - e-reporting des ventes aux particuliers non traité.
+
