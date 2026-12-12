@@ -13,6 +13,7 @@ from __future__ import annotations
 import time
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.views import redirect_to_login
 from django.http import HttpRequest, HttpResponse
@@ -42,22 +43,32 @@ def _login_redirect(request: HttpRequest) -> HttpResponse:
     return redirect_to_login(request.get_full_path(), reverse("account_login"))
 
 
+def _discard_messages(request: HttpRequest) -> None:
+    """Une page de refus n'affiche pas « Connexion réussie » ou une autre notification en attente :
+    elles sont marquées lues (jamais reportées) et le gabarit ne les montre pas (``hide_messages``)."""
+    for _ in messages.get_messages(request):
+        pass
+
+
 def _not_staff(request: HttpRequest) -> HttpResponse:
     """403 explicite : un compte sans profil collaborateur actif (même superutilisateur Django)."""
+    _discard_messages(request)
     if getattr(request, "htmx", False):
         return HttpResponse("Profil collaborateur actif requis.", status=403)
     context = {
         "inactive_profile": StaffProfile.objects.filter(user_id=request.user.pk, is_active=False).exists(),
         "debug_hint": settings.DEBUG,
+        "hide_messages": True,
     }
     return render(request, "errors/gestion_denied.html", context, status=403)
 
 
 def _enrollment_expired(request: HttpRequest) -> HttpResponse:
     """403 : délai d'activation de la 2FA dépassé ; seule une réinvitation rouvre l'accès."""
+    _discard_messages(request)
     if getattr(request, "htmx", False):
         return HttpResponse("Double authentification non activée dans le délai.", status=403)
-    return render(request, "errors/gestion_mfa_expired.html", status=403)
+    return render(request, "errors/gestion_mfa_expired.html", {"hide_messages": True}, status=403)
 
 
 class GestionAccessMiddleware:

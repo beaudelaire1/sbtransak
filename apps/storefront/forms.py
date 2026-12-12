@@ -1,11 +1,35 @@
 from django import forms
 
+from apps.core.integrations import human_verifier
 from apps.parties.api import normalize_phone
 
 CONSENT_TEXT = "J'accepte que SB Transak Guyane utilise ces informations pour répondre à ma demande."
 
 
-class ContactForm(forms.Form):
+class HumanCheckMixin:
+    """Vérification Turnstile si elle est configurée (champ `cf-turnstile-response` posé par le widget)."""
+
+    HUMAN_CHECK_ERROR = "La vérification anti-robot a échoué. Merci de la refaire avant d'envoyer."
+
+    def setup_human_check(self, remote_ip: str | None) -> None:
+        self.human_verifier = human_verifier()
+        self.remote_ip = remote_ip
+
+    @property
+    def turnstile_site_key(self) -> str:
+        verifier = getattr(self, "human_verifier", None)
+        return verifier.site_key if verifier is not None and verifier.enabled else ""
+
+    def check_human(self) -> None:
+        verifier = getattr(self, "human_verifier", None)
+        if verifier is None or not verifier.enabled or not self.is_bound:
+            return
+        token = str(self.data.get("cf-turnstile-response", ""))
+        if not verifier.verify(token, self.remote_ip):
+            raise forms.ValidationError(self.HUMAN_CHECK_ERROR, code="human_check")
+
+
+class ContactForm(HumanCheckMixin, forms.Form):
     SUBJECTS = [
         ("vehicule", "Une recherche de véhicule"),
         ("piece", "Une pièce détachée"),
@@ -28,6 +52,16 @@ class ContactForm(forms.Form):
         required=False, widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"})
     )
 
+    def __init__(self, *args, remote_ip: str | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setup_human_check(remote_ip)
+
+    def clean(self):
+        data = super().clean()
+        if not self.errors:  # jeton à usage unique : vérifié seulement quand le reste est valide
+            self.check_human()
+        return data
+
     def clean_phone(self) -> str:
         try:
             return normalize_phone(self.cleaned_data["phone"])
@@ -41,7 +75,7 @@ class ContactForm(forms.Form):
         return dict(self.SUBJECTS).get(self.cleaned_data["subject"], "Demande")
 
 
-class InquiryForm(forms.Form):
+class InquiryForm(HumanCheckMixin, forms.Form):
     """Formulaire `/demande/` : renseignement, devis, réservation, rappel (CRM-01, D-01)."""
 
     KINDS = [
@@ -64,8 +98,9 @@ class InquiryForm(forms.Form):
         required=False, widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"})
     )
 
-    def __init__(self, *args, allow_reservation: bool = False, **kwargs):
+    def __init__(self, *args, allow_reservation: bool = False, remote_ip: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.setup_human_check(remote_ip)
         if not allow_reservation:
             self.fields["kind"].choices = [c for c in self.KINDS if c[0] != "RESERVATION_REQUEST"]
 
@@ -75,6 +110,8 @@ class InquiryForm(forms.Form):
         data = super().clean()
         if data.get("kind") != "CALLBACK" and not (data.get("message") or "").strip():
             self.add_error("message", "Précisez votre demande en quelques mots.")
+        if not self.errors:
+            self.check_human()
         return data
 
     def is_spam(self) -> bool:

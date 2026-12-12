@@ -122,9 +122,10 @@ document.addEventListener("alpine:init", () => {
   window.Alpine.data("flash", () => ({
     show: true,
     init() {
-      setTimeout(() => {
-        this.show = false;
-      }, 7000);
+      setTimeout(() => this.hide(), 7000);
+    },
+    hide() {
+      this.show = false;
     },
   }));
 
@@ -158,3 +159,21 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 });
+
+// Vérification anti-robot Cloudflare Turnstile (rendu explicite, compatible CSP stricte).
+// api.js appelle sbTurnstileReady une fois chargé ; htmx:load couvre les formulaires remplacés,
+// dont le jeton, à usage unique, doit être redemandé.
+(() => {
+  const render = (root) => {
+    if (!window.turnstile || !root || !root.querySelectorAll) return;
+    const nodes = [...root.querySelectorAll("[data-turnstile-sitekey]")];
+    if (root.matches && root.matches("[data-turnstile-sitekey]")) nodes.push(root);
+    nodes.forEach((el) => {
+      if (el.dataset.turnstileRendered) return;
+      el.dataset.turnstileRendered = "1";
+      window.turnstile.render(el, { sitekey: el.dataset.turnstileSitekey, language: "fr", theme: "dark" });
+    });
+  };
+  window.sbTurnstileReady = () => render(document);
+  document.addEventListener("htmx:load", (event) => render(event.detail.elt));
+})();

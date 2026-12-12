@@ -2,6 +2,8 @@
 
 Exemple : manage.py create_staff direction@exemple.fr --role DIRECTION --ref DIR-001
 Le mot de passe est demandé de façon interactive, ou lu dans STAFF_PASSWORD.
+Avec --invite, aucun mot de passe n'est saisi : le collaborateur reçoit par e-mail un lien à usage unique
+pour choisir le sien (même circuit que l'invitation depuis /gestion/), puis active sa 2FA sous 72 heures.
 """
 
 import getpass
@@ -24,9 +26,42 @@ class Command(BaseCommand):
         parser.add_argument("--ref", required=True, help="Matricule unique")
         parser.add_argument("--first-name", default="")
         parser.add_argument("--last-name", default="")
+        parser.add_argument(
+            "--invite",
+            action="store_true",
+            help="Envoyer un lien de choix du mot de passe au lieu d'en saisir un",
+        )
+
+    def handle(self, email, role, ref, first_name, last_name, invite=False, **options):
+        if invite:
+            return self._invite(email, role, ref, first_name, last_name)
+        return self._create(email, role, ref, first_name, last_name)
+
+    def _invite(self, email, role, ref, first_name, last_name):
+        from apps.core.errors import BusinessRuleViolation
+        from apps.core.usecase import UseCaseContext
+        from apps.identity.services.manage_staff import invite_staff_from_console
+
+        try:
+            user = invite_staff_from_console(
+                UseCaseContext.system(),
+                email=email,
+                employee_reference=ref,
+                roles=role,
+                first_name=first_name,
+                last_name=last_name,
+            )
+        except BusinessRuleViolation as exc:
+            raise CommandError(str(exc)) from exc
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"{user.email} : rôles {', '.join(role)}. Invitation envoyée (lien pour choisir le "
+                "mot de passe, puis double authentification à activer sous 72 heures)."
+            )
+        )
 
     @transaction.atomic
-    def handle(self, email, role, ref, first_name, last_name, **options):
+    def _create(self, email, role, ref, first_name, last_name):
         email = email.strip().lower()
         user = User.objects.filter(email__iexact=email).first()
         if user is None:

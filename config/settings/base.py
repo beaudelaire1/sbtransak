@@ -259,14 +259,21 @@ CSP_IMAGE_HOSTS = env.list("CSP_IMAGE_HOSTS", default=["https://images.unsplash.
 if FILE_STORAGE == "s3":  # photos des produits servies par le stockage objet
     _public_host = env("S3_PUBLIC_DOMAIN", default=None)
     CSP_IMAGE_HOSTS.append(f"https://{_public_host}" if _public_host else env("S3_ENDPOINT_URL"))
+# Vérification anti-robot des formulaires publics (Cloudflare Turnstile) : inactive sans les deux clés.
+TURNSTILE_SITE_KEY = env("TURNSTILE_SITE_KEY", default="")
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
+_TURNSTILE_HOSTS = (
+    ["https://challenges.cloudflare.com"] if TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY else []
+)
 SECURE_CSP = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF, CSP.NONCE],
+    "script-src": [CSP.SELF, CSP.NONCE, *_TURNSTILE_HOSTS],
     "style-src": [CSP.SELF],
     "img-src": [CSP.SELF, "data:", *CSP_IMAGE_HOSTS],
     "font-src": [CSP.SELF],
     "connect-src": [CSP.SELF],
-    "form-action": [CSP.SELF],
+    "form-action": [CSP.SELF],  # paiement par carte intégré à la page : plus de redirection Stripe
+    "frame-src": [CSP.SELF, *_TURNSTILE_HOSTS],
     "frame-ancestors": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "object-src": [CSP.NONE],
@@ -280,8 +287,8 @@ _STRIPE_FRAMES = ["https://js.stripe.com", "https://*.js.stripe.com", "https://h
 _LINK = ["https://link.com", "https://*.link.com"]
 PAYMENT_CSP = {
     **SECURE_CSP,
-    "script-src": [CSP.SELF, CSP.NONCE, "https://js.stripe.com", "https://*.js.stripe.com"],
-    "frame-src": [*_STRIPE_FRAMES, *_LINK],
+    "script-src": [*SECURE_CSP["script-src"], "https://js.stripe.com", "https://*.js.stripe.com"],
+    "frame-src": [*SECURE_CSP["frame-src"], *_STRIPE_FRAMES, *_LINK],
     "connect-src": [CSP.SELF, "https://api.stripe.com", *_LINK],
     "img-src": [*SECURE_CSP["img-src"], "https://*.stripe.com", "https://*.link.com"],
 }

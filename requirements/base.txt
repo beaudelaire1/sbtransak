@@ -17,3 +17,4 @@ openpyxl==3.1.5  # import et export Excel (.xlsx)
 defusedxml==0.7.1  # utilisé automatiquement par openpyxl : lecture XML sûre
 pikepdf==10.18.4  # Factur-X : XML CII joint au PDF/A-3 (apps.einvoicing)
 lxml==6.2.1  # Factur-X : construction et lecture du XML CII (apps.einvoicing)
+sentry-sdk==2.77.0  # suivi d'erreurs (config/sentry.py) ; 3.x à étudier, voir ce fichier

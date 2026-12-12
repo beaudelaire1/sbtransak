@@ -83,7 +83,9 @@ def home(request: HttpRequest) -> HttpResponse:
 
 @require_http_methods(["GET", "POST"])
 def contact(request: HttpRequest) -> HttpResponse:
-    form = ContactForm(request.POST or None, initial={"subject": request.GET.get("sujet", "")})
+    form = ContactForm(
+        request.POST or None, initial={"subject": request.GET.get("sujet", "")}, remote_ip=client_ip(request)
+    )
     status, code = None, 200
     if request.method == "POST":
         if not ratelimit.hit(

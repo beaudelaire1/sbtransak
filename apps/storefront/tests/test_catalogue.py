@@ -199,6 +199,12 @@ def test_sitemap_and_robots(client, shop):
     assert "Disallow: /gestion/" in robots and "Sitemap:" in robots
 
 
+def test_robots_never_reveals_the_admin_path(client, settings):
+    settings.ADMIN_URL = "chemin-secret-9f3a/"
+    robots = client.get(reverse("storefront:robots")).content.decode()
+    assert "chemin-secret-9f3a" not in robots
+
+
 def test_home_shows_real_catalogue(client, shop):
     html = client.get(reverse("storefront:home")).content.decode()
     assert "Toyota Hilux 2.4 D-4D" in html and "Plaquettes avant" in html

@@ -19,13 +19,18 @@ COPY requirements/base.lock requirements/base.lock
 RUN pip install --require-hashes -r requirements/base.lock
 
 COPY --chown=app:app . .
-# Le CSS est compilé par l'exécutable autonome de Tailwind en CI (pas de Node dans l'image).
-RUN DJANGO_SECRET_KEY=build DJANGO_ALLOWED_HOSTS=localhost DJANGO_ADMIN_URL=x/ EMAIL_HOST=localhost \
+# Le CSS (static/css/app.css) est compilé et versionné avant le push (scripts/tailwind.sh) : pas de Node dans l'image.
+# Valeurs factices propres à cette étape : les réglages de production exigent ces variables au chargement,
+# collectstatic ne les utilise pas et elles ne sont pas conservées dans l'environnement de l'image.
+RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost DJANGO_ADMIN_URL=build-only/ \
+    EMAIL_HOST=localhost SITE_URL=http://localhost \
+    FIELD_ENCRYPTION_KEYS="1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" \
     python manage.py collectstatic --noinput
 
 RUN mkdir -p /app/media/public /app/media/private && chown -R app:app /app/media
 USER app
 EXPOSE 8000
+# Contrôle propre au rôle web ; worker, scheduler et migrate le désactivent (docker-compose.coolify.yml).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"
+  CMD ["python", "-m", "config.healthcheck", "healthz"]
 CMD ["gunicorn", "-c", "config/gunicorn.conf.py", "config.wsgi:application"]

@@ -18,3 +18,5 @@ maquettes
 *.tar.gz
 card.jpg
 plan.md
+assets
+.env.*

@@ -285,7 +285,12 @@ def inquiry(request: HttpRequest) -> HttpResponse:
     )
     requested = request.GET.get("type", "").upper()
     initial = {"kind": requested if requested in dict(InquiryForm.KINDS) else "INFORMATION"}
-    form = InquiryForm(request.POST or None, initial=initial, allow_reservation=allow_reservation)
+    form = InquiryForm(
+        request.POST or None,
+        initial=initial,
+        allow_reservation=allow_reservation,
+        remote_ip=client_ip(request),
+    )
     status, code = None, 200
     if request.method == "POST":
         if not ratelimit.hit(

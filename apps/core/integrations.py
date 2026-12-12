@@ -224,3 +224,76 @@ def email_sender() -> EmailSender:
     if not getattr(settings, "EMAIL_CONFIGURED", False):
         return UnconfiguredEmailSender()
     return DjangoEmailSender()
+
+
+# --- Vérification anti-robot (Cloudflare Turnstile) -------------------------------------------------
+
+
+class HumanVerifier(Protocol):
+    enabled: bool
+
+    def verify(self, token: str, remote_ip: str | None) -> bool: ...
+
+
+class DisabledHumanVerifier:
+    """Sans clés Turnstile : la protection repose sur le champ piège et les limites de débit."""
+
+    enabled = False
+    site_key = ""
+
+    def verify(self, token: str, remote_ip: str | None) -> bool:
+        return True
+
+
+class TurnstileVerifier:
+    """Validation côté serveur d'un jeton Turnstile (à usage unique, valable 5 minutes).
+
+    Refus : jeton absent, trop long, rejeté par Cloudflare ou émis pour un autre domaine.
+    Panne de Cloudflare (réseau, 5xx, `internal-error`) après une nouvelle tentative : la demande passe,
+    avec un avertissement journalisé. Un formulaire de contact bloqué ferait perdre des clients ; le
+    champ piège et les limites de débit restent actifs.
+    """
+
+    URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+    enabled = True
+
+    def __init__(self, site_key: str, secret_key: str) -> None:
+        self.site_key = site_key
+        self._secret = secret_key
+
+    def verify(self, token: str, remote_ip: str | None) -> bool:
+        import logging
+        import uuid
+
+        import requests
+
+        logger = logging.getLogger("apps.core.turnstile")
+        if not token or len(token) > 2048:
+            return False
+        data = {"secret": self._secret, "response": token, "idempotency_key": str(uuid.uuid4())}
+        if remote_ip:
+            data["remoteip"] = remote_ip
+        for _attempt in range(2):
+            try:
+                response = requests.post(self.URL, data=data, timeout=5)
+                result = response.json() if response.status_code < 500 else None
+            except requests.RequestException, ValueError:
+                result = None
+            if result is not None and "internal-error" not in result.get("error-codes", []):
+                break
+        else:
+            logger.warning("Turnstile indisponible : demande acceptée sans vérification")
+            return True
+        if not result.get("success"):
+            return False
+        from django.http.request import validate_host
+
+        return validate_host(result.get("hostname", ""), settings.ALLOWED_HOSTS)
+
+
+def human_verifier() -> HumanVerifier:
+    site_key = getattr(settings, "TURNSTILE_SITE_KEY", "")
+    secret = getattr(settings, "TURNSTILE_SECRET_KEY", "")
+    if site_key and secret:
+        return TurnstileVerifier(site_key, secret)
+    return DisabledHumanVerifier()

@@ -13,7 +13,7 @@
 <body id="top" class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
   {% include "components/header.html" %}
-  {% include "components/messages.html" %}
+  {% if not hide_messages %}{% include "components/messages.html" %}{% endif %}
   <main id="contenu">
     {% block before_content %}{% endblock %}{% block content %}{% endblock %}{% block after_content %}{% endblock %}
   </main>

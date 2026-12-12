@@ -19,6 +19,6 @@ if [ ! -x "$BIN" ]; then
   chmod +x "$BIN"
 fi
 if [ "${1:-}" = "--watch" ]; then
-  exec "$BIN" -i static/src/input.css -o static/css/app.css --watch
+  exec "$BIN" -i assets/css/input.css -o static/css/app.css --watch
 fi
-exec "$BIN" -i static/src/input.css -o static/css/app.css --minify
+exec "$BIN" -i assets/css/input.css -o static/css/app.css --minify
