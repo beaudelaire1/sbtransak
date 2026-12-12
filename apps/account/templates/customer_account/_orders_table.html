@@ -1,10 +1,11 @@
+{% load sbt %}
 {% if items %}
 <div class="overflow-x-auto rounded-[var(--radius-card)] border border-line">
 <table class="data-table w-full">
   <thead><tr><th scope="col">Commande</th><th scope="col">Date</th><th scope="col">Statut</th><th scope="col" class="text-right">Total TTC</th></tr></thead>
   <tbody>
   {% for o in items %}
-  <tr><td><a class="font-semibold hover:text-gold" href="{% url 'account:order' o.number %}">{{ o.number }}</a></td><td>{{ o.created_at|date:"d/m/Y" }}</td><td><span class="badge{% if o.status == 'COMPLETED' %} badge-ok{% elif o.status == 'SUBMITTED' or o.status == 'CONFIRMED' %} badge-gold{% endif %}">{{ o.status_label }}</span>{% if o.status == "CONFIRMED" %} <span class="text-xs text-muted">{{ o.fulfillment_status_label }}</span>{% endif %}</td><td class="text-right">{{ o.total|euros }}</td></tr>
+  <tr><td><a class="font-semibold hover:text-gold" href="{% url 'account:order' o.number %}">{{ o.number }}</a></td><td>{{ o.created_at|date:"d/m/Y" }}</td><td>{% with p=progress|get_item:o.id %}{% include "customer_account/_status_badge.html" with p=p %}{% endwith %}</td><td class="text-right">{{ o.total|euros }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

@@ -115,8 +115,9 @@ tracés (REG-05, conservés un an). Une rectification exige `registry.record_ent
 | `sales.view_sales` | ✔ | ✔ | ✔ | ✔ | ✔ | — | ✔ | ✔ |
 
 Règles : la remise au-delà du plafond (paramètre, 10 % par défaut) exige `sales.discount_above_limit`, la vente
-sous le coût de revient `sales.sell_below_cost` ; chaque dérogation est tracée dans l'audit. La remise d'un
-véhicule non soldé exige `sales.override_vehicle_handover` et un motif (BR-14). L'annulation d'une commande
+sous le coût de revient `sales.sell_below_cost` ; chaque dérogation est tracée dans l'audit. La remise d'une
+commande non soldée, véhicule ou pièces, exige `sales.override_vehicle_handover` et un motif (BR-14 étendue
+le 2026-12-11, voir DECISIONS.md). L'annulation d'une commande
 réglée ou facturée exige d'abord le remboursement et les avoirs (BR-32). Les marges ne s'affichent qu'avec
 `catalog.view_costs`. Un justificatif d'identité est enregistré chiffré et n'est jamais réaffiché.
 

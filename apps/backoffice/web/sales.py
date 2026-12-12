@@ -28,6 +28,7 @@ from apps.catalog import api as catalog
 from apps.core import api as core
 from apps.core import spreadsheets
 from apps.core.errors import BusinessRuleViolation
+from apps.core.templatetags.sbt import euros
 from apps.parties import api as parties
 from apps.sales import api as sales
 
@@ -36,7 +37,7 @@ VIEW_SALES = "sales.view_sales"
 TABS = [
     ("backoffice:quotes", "Devis"),
     ("backoffice:orders", "Commandes"),
-    ("backoffice:fulfillments", "Exécutions"),
+    ("backoffice:fulfillments", "Retraits et livraisons"),
     ("backoffice:returns", "Retours"),
 ]
 
@@ -437,6 +438,7 @@ def order_detail(request: HttpRequest, order_id: UUID) -> HttpResponse:
     see_billing = request.user.has_perm("billing.view_billing")
     methods = core.sales_settings().payment_methods
     finance = billing.order_finance(order_id) if see_billing else None
+    fulfillments = sales.fulfillments(order_id=order_id)
     payment_link = ""
     if see_billing and billing.online_payment_available() and finance and finance.balance > 0:
         payment_link = request.build_absolute_uri(
@@ -450,7 +452,7 @@ def order_detail(request: HttpRequest, order_id: UUID) -> HttpResponse:
         "header_form": f.OrderHeaderForm(initial={"notes": order.notes}),
         "line_form": f.LineForm(),
         "history": sales.history("order", order_id),
-        "fulfillments": sales.fulfillments(order_id=order_id),
+        "fulfillments": fulfillments,
         "returns": sales.customer_returns(order_id=order_id),
         "return_form": f.ReturnForm(),
         "dispositions": sales.choice_sets()["disposition"],
@@ -464,8 +466,87 @@ def order_detail(request: HttpRequest, order_id: UUID) -> HttpResponse:
         "methods_enabled": bool(methods),
         "payment_link": payment_link,
         "cgv_label": _cgv_label(order.cgv_version_id),
+        "progress": sales.order_progress([order])[order.id],
+        "next_step": _next_step(order, fulfillments, finance),
+        "handover_form": _handover_form(order, finance.balance if finance else None),
     }
     return render(request, "backoffice/sales/order_detail.html", context)
+
+
+def _handover_form(order, balance) -> f.HandOverForm:
+    """BR-14 étendue à toute commande : le motif de dérogation n'apparaît que si la commande n'est pas soldée.
+
+    `balance` inconnu (pas de droit de lecture de la facturation) : le champ reste, le service tranche.
+    """
+    form = f.HandOverForm()
+    if balance is not None and balance <= 0:
+        del form.fields["override_reason"]
+    return form
+
+
+def _next_step(order, fulfillments, finance) -> dict | None:
+    """Encadré « Prochaine étape » : une seule action, dans l'ordre du parcours de la commande.
+
+    `action` : `confirm`, `prepare`, `ready`, `hand_over`, `invoice` ou `pay` ; le gabarit vérifie les droits.
+    """
+    pickup = order.fulfillment_method == "PICKUP"
+    balance = finance.balance if finance else None
+    if order.status in ("DRAFT", "SUBMITTED"):
+        return {
+            "title": "Confirmer la commande",
+            "text": "Vérifiez les articles et le client. La confirmation réserve les articles au client"
+            + (" et l'en informe par e-mail." if order.status == "SUBMITTED" else "."),
+            "action": "confirm",
+        }
+    if order.status != "CONFIRMED":
+        return None
+    open_items = [x for x in fulfillments if x.status in ("PLANNED", "READY")]
+    ready = next((x for x in open_items if x.status == "READY"), None)
+    if ready and balance and balance > 0:
+        return {
+            "title": "Encaisser avant la remise",
+            "text": f"Il reste {euros(balance, '2')} à encaisser. "
+            "La remise est possible une fois la commande soldée.",
+            "action": "pay_before",
+            "fulfillment": ready,
+            "balance": balance,
+        }
+    if ready:
+        return {
+            "title": "Remettre la commande au client" if pickup else "Livrer la commande",
+            "text": f"{ready.number} est prête. Indiquez qui reçoit les articles.",
+            "action": "hand_over",
+            "fulfillment": ready,
+            "balance": balance,
+        }
+    if open_items:
+        return {
+            "title": "Préparer les articles",
+            "text": f"Rassemblez les articles de {open_items[0].number}. Quand tout est prêt, "
+            "prévenez le client : il reçoit un e-mail.",
+            "action": "ready",
+            "fulfillment": open_items[0],
+        }
+    if any(line.remaining_to_plan for line in order.lines):
+        return {
+            "title": "Lancer la préparation" + (" du retrait" if pickup else " de la livraison"),
+            "text": "Choisissez les quantités à préparer dans la section « Préparation ».",
+            "action": "prepare",
+        }
+    if finance and finance.invoiceable:
+        return {
+            "title": "Facturer les articles remis",
+            "text": "Préparez la facture, puis émettez-la depuis sa page.",
+            "action": "invoice",
+        }
+    if balance and balance > 0:
+        return {
+            "title": "Encaisser le règlement",
+            "text": "La commande est remise et facturée ; il reste un montant à encaisser.",
+            "action": "pay",
+            "balance": balance,
+        }
+    return None
 
 
 def _cgv_label(version_id) -> str:
@@ -535,15 +616,13 @@ def order_action(request: HttpRequest, order_id: UUID, action: str) -> HttpRespo
     elif action == "preparer":
         require(request.user, "sales.prepare_fulfillment")
         order = sales.order(order_id)
-        f_obj, ok = run(
+        run(
             request,
             sales.plan_fulfillment,
-            success="Exécution planifiée.",
+            success="Préparation lancée. Prévenez le client quand les articles sont prêts.",
             order_id=order_id,
             quantities=_quantities(request, "x", [x.id for x in order.lines]),
         )
-        if ok:
-            return redirect("backoffice:fulfillment", fulfillment_id=f_obj.pk)
     elif action == "retour":
         require(request.user, "sales.manage_returns")
         order = sales.order(order_id)
@@ -607,7 +686,7 @@ def order_action(request: HttpRequest, order_id: UUID, action: str) -> HttpRespo
     return redirect("backoffice:order", order_id=order_id)
 
 
-# --- Exécutions -------------------------------------------------------------------------------
+# --- Retraits et livraisons ---------------------------------------------------------------------
 
 
 @require_GET
@@ -629,15 +708,16 @@ def fulfillment_detail(request: HttpRequest, fulfillment_id: UUID) -> HttpRespon
     require(request.user, VIEW_SALES)
     item = or_404(sales.fulfillment, fulfillment_id)
     order = sales.order(item.order_id)
+    finance = billing.order_finance(order.id)
     context = {
         "tabs": TABS,
         "active": "backoffice:fulfillments",
         "f": item,
         "order": order,
         "customer": parties.customer(order.customer_id),
-        "form": f.HandOverForm(),
+        "form": _handover_form(order, finance.balance if finance else None),
         "history": sales.history("fulfillment", fulfillment_id),
-        "finance": billing.order_finance(order.id) if order.has_vehicle else None,
+        "finance": finance,
     }
     return render(request, "backoffice/sales/fulfillment_detail.html", context)
 
@@ -649,7 +729,7 @@ def fulfillment_action(request: HttpRequest, fulfillment_id: UUID, action: str) 
         run(
             request,
             sales.mark_ready,
-            success="Exécution prête : le client est prévenu.",
+            success="Commande prête : le client est prévenu par e-mail.",
             fulfillment_id=fulfillment_id,
         )
     elif action == "annuler":
@@ -657,7 +737,7 @@ def fulfillment_action(request: HttpRequest, fulfillment_id: UUID, action: str) 
         run(
             request,
             sales.cancel_fulfillment,
-            success="Exécution annulée.",
+            success="Préparation annulée : les articles restent réservés à la commande.",
             fulfillment_id=fulfillment_id,
             reason=request.POST.get("reason", ""),
         )
@@ -676,6 +756,8 @@ def fulfillment_action(request: HttpRequest, fulfillment_id: UUID, action: str) 
             messages.error(request, "Indiquez le nom de la personne qui reçoit.")
     else:
         raise Http404
+    if request.POST.get("retour") == "commande":  # action lancée depuis la page de la commande
+        return redirect("backoffice:order", order_id=sales.fulfillment(fulfillment_id).order_id)
     return redirect("backoffice:fulfillment", fulfillment_id=fulfillment_id)
 
 

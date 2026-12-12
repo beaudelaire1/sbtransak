@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -186,6 +187,18 @@ def test_checkout_requires_login_cgv_and_unchanged_price(client, shop):
     assert inventory.availability_for([shop["part"].product_id])[shop["part"].product_id].available == 3
 
 
+def test_checkout_form_posts_back_its_own_hidden_fields(client, shop):
+    """Régression : le total caché était rendu « 50,00 » (localisé) et la commande refusée."""
+    _logged(client)
+    client.post(reverse("storefront:cart_add"), {"sku": shop["sku"]})
+    page = client.get(reverse("storefront:checkout")).content.decode()
+    fields = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', page))
+    assert fields["expected_total"] == "50.00"
+    fields.update(accept_cgv="on")
+    r = client.post(reverse("storefront:checkout"), fields)
+    assert r.status_code == 302 and Order.objects.count() == 1
+
+
 def test_staff_confirms_online_order_and_hold_becomes_firm(client, shop, boss_user):
     _logged(client)
     client.post(reverse("storefront:cart_add"), {"sku": shop["sku"], "quantity": 2})
@@ -197,6 +210,59 @@ def test_staff_confirms_online_order_and_hold_becomes_firm(client, shop, boss_us
     state, qty, expires = inventory.allocation_states([line.allocation_id])[line.allocation_id]
     assert order.status == "CONFIRMED" and state == "ACTIVE" and qty == 2 and expires is None
     assert inventory.availability_for([shop["part"].product_id])[shop["part"].product_id].available == 1
+
+
+def test_order_journey_is_driven_from_the_order_page_and_seen_by_the_customer(client, shop, boss_user):
+    """Régression : une commande remise restait « Confirmée » dans l'espace client."""
+    from django.test import Client
+
+    _logged(client)
+    client.post(reverse("storefront:cart_add"), {"sku": shop["sku"]})
+    _checkout(client, total="50.00")
+    order = Order.objects.get()
+    detail = reverse("account:order", args=[order.number])
+    assert "En attente de confirmation" in client.get(detail).content.decode()
+
+    staff = Client()
+    staff.force_login(boss_user)
+    page = reverse("backoffice:order", args=[order.pk])
+    assert "Confirmer la commande" in staff.get(page).content.decode()
+    staff.post(reverse("backoffice:order_action", args=[order.pk, "confirmer"]))
+    assert "Lancer la préparation" in staff.get(page).content.decode()
+    assert "Confirmée, en préparation" in client.get(detail).content.decode()
+
+    line = sales.order(order.pk).lines[0]
+    r = staff.post(reverse("backoffice:order_action", args=[order.pk, "preparer"]), {f"x-{line.id}": 1})
+    assert r["Location"] == page
+    fulfillment = sales.fulfillments(order_id=order.pk)[0]
+    assert "Commande prête : prévenir le client" in staff.get(page).content.decode()
+    r = staff.post(
+        reverse("backoffice:fulfillment_action", args=[fulfillment.id, "prete"]), {"retour": "commande"}
+    )
+    assert r["Location"] == page
+    staff_page = staff.get(page).content.decode()
+    assert (
+        "Encaisser avant la remise" in staff_page and "Confirmer le retrait par le client" not in staff_page
+    )
+    assert "Prête à retirer" in client.get(detail).content.decode()
+
+    # Remise après paiement complet (BR-14 étendue) : le solde est encaissé au comptoir.
+    staff.post(
+        reverse("backoffice:order_action", args=[order.pk, "reglement"]),
+        {"amount": "50.00", "method": "CARD", "reference": "", "idempotency_key": "journey-1"},
+    )
+    assert billing.order_finance(order.pk).balance == 0
+    staff_page = staff.get(page).content.decode()
+    assert "Confirmer le retrait par le client" in staff_page and "Dérogation" not in staff_page
+
+    staff.post(
+        reverse("backoffice:fulfillment_action", args=[fulfillment.id, "remettre"]),
+        {"recipient_name": "Léa Martin", "retour": "commande"},
+    )
+    customer_page = client.get(detail).content.decode()
+    assert "Retirée" in customer_page and 'aria-current="step"' in customer_page
+    assert "Retirée" in client.get(reverse("account:orders")).content.decode()
+    assert "Facturer les articles remis" in staff.get(page).content.decode()
 
 
 def test_expired_hold_is_reallocated_at_confirmation_or_refused(client, shop):

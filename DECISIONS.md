@@ -175,3 +175,29 @@ Les secrets vivent dans les variables d'environnement Coolify ; le fichier compo
 - La politique CSP n'est élargie aux hôtes Stripe que sur la page de paiement (`PAYMENT_CSP`, `csp_override`).
 - Le règlement n'est toujours créé que par le webhook signé ; `return_url` mène à la page « merci ».
 - Polices : le formulaire utilise Inter si elle est installée, sinon la police système (pas de Google Fonts, RGPD).
+
+## Parcours de commande et suivi client (2026-12-11)
+
+- Demande du client : des intitulés compréhensibles en gestion, et un espace client qui suit la commande.
+- Frise en 5 étapes, commune au client et à la gestion (`apps/sales/domain/progress.py`) : commande reçue,
+  confirmée, prête à retirer ou à livrer, retirée ou livrée, terminée. Les dates viennent de l'historique
+  des statuts.
+- Page commande en gestion : un encadré « Prochaine étape » propose une seule action, dans l'ordre du
+  parcours ; les autres actions restent accessibles en dessous.
+- Libellés : la commande « Soumise » devient « À confirmer » ; l'exécution « Planifiée » devient
+  « En préparation » (migration `sales.0004`, choix seulement). Le terme « Exécution » est remplacé à
+  l'écran par « Retrait » ou « Livraison » selon le mode, et l'onglet par « Retraits et livraisons ».
+
+## Remise après paiement complet, pour toute commande (2026-12-11)
+
+- Décision du client (directeur) : aucune commande, pièces comprises, n'est remise au client avant son
+  paiement complet.
+- BR-14, jusqu'ici limitée aux véhicules, s'applique à toute commande : `sales.hand_over` refuse la remise
+  tant qu'il reste un montant à payer (code `order_unpaid`).
+- Dérogation : possible avec un motif écrit et la permission `sales.override_vehicle_handover` (direction ;
+  le nom de code est conservé, sans migration de permission). Elle est auditée avec le reste dû.
+- Ordre du parcours de gestion : confirmer, préparer, prévenir le client, encaisser, remettre, facturer.
+  Une commande prête et non soldée affiche « Encaisser avant la remise » dans « Prochaine étape ».
+- Le règlement est enregistré avant toute facture ; il est affecté aux factures à leur émission (BIL-07).
+  BIL-05 (facture d'acompte pour un acompte encaissé) n'est ni imposé ni signalé par le code : point à
+  valider avec l'expert-comptable pour un paiement encaissé avant la facture finale.

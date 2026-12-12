@@ -1,0 +1,11 @@
+{% if progress %}
+<ol class="gestion-track mt-6" aria-label="Avancement de la commande">
+  {% for step in progress.steps %}
+  <li class="gestion-track-step{% if step.done %} is-done{% elif step.current %} is-current{% endif %}"{% if step.current %} aria-current="step"{% endif %}>
+    <span class="gestion-track-dot" aria-hidden="true"></span>
+    <span class="gestion-track-label">{{ step.label }}</span>
+    <span class="gestion-track-date">{% if step.at %}{{ step.at|date:"d/m/Y H:i" }}{% elif step.current %}À faire{% else %}&nbsp;{% endif %}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}

@@ -1,5 +1,5 @@
 {% extends "layouts/gestion.html" %}
-{% block title %}Exécutions{% endblock %}
+{% block title %}Retraits et livraisons{% endblock %}
 {% block content %}
 <p class="kicker">Ventes</p>
 <h1 class="display text-[clamp(2rem,4vw,3.25rem)]">Retraits et livraisons</h1>
@@ -17,7 +17,7 @@
     <td class="text-sm">{% for d, s, q in x.lines %}{{ q }} × {{ d }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
     <td class="text-sm whitespace-nowrap">{{ x.planned_at|date:"d/m/Y H:i"|default:"—" }}</td>
     <td><span class="badge{% if x.status == 'HANDED_OVER' %} badge-ok{% elif x.status == 'READY' %} badge-gold{% endif %}">{{ x.status_label }}</span></td>
-  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucune exécution.</td></tr>{% endfor %}</tbody>
+  </tr>{% empty %}<tr><td colspan="6" class="py-10 text-center text-muted">Aucun retrait ni livraison.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% include "backoffice/components/pagination.html" %}
 {% endblock %}

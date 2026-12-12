@@ -41,11 +41,11 @@ def test_full_sale_sends_branded_emails_with_pdfs(boss, settings):
     order = sales.convert_quote(boss, quote_id=quote.pk)
     f = sales.plan_fulfillment(boss, order_id=order.pk, quantities={sales.order(order.pk).lines[0].id: 2})
     sales.mark_ready(boss, fulfillment_id=f.pk)
-    sales.hand_over(boss, fulfillment_id=f.pk, recipient_name="Léa Martin")
-    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.pk).pk)
     billing.record_payment(
         boss, order_id=order.pk, amount=Decimal("100"), method="CARD", idempotency_key="m1"
     )
+    sales.hand_over(boss, fulfillment_id=f.pk, recipient_name="Léa Martin")  # après paiement complet
+    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.pk).pk)
     _send_all()
 
     by_template = {m.template: m for m in EmailMessage.objects.all()}

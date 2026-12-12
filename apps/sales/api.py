@@ -11,6 +11,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
+from apps.sales.domain.progress import FulfillmentFacts, OrderProgress, ProgressStep
+from apps.sales.domain.progress import order_progress as _order_progress
 from apps.sales.domain.states import FulfillmentStatus, OrderStatus, QuoteStatus, ReturnStatus
 from apps.sales.models import (
     CustomerReturn,
@@ -488,6 +490,40 @@ def fulfillments(
     ]
 
 
+def order_progress(items: list[OrderView]) -> dict[UUID, OrderProgress]:
+    """Suivi en étapes de chaque commande (statut lu par le client, frise de la gestion), en 3 requêtes."""
+    from apps.sales.models import FulfillmentStatusChange, OrderStatusChange
+
+    ids = [o.id for o in items]
+    completed = dict(
+        OrderStatusChange.objects.filter(subject_id__in=ids, to_status=OrderStatus.COMPLETED).values_list(
+            "subject_id", "created_at"
+        )
+    )
+    ready_at: dict[UUID, datetime] = {}
+    for subject_id, at in FulfillmentStatusChange.objects.filter(
+        subject__order_id__in=ids, to_status=FulfillmentStatus.READY
+    ).values_list("subject_id", "created_at"):
+        ready_at.setdefault(subject_id, at)
+    facts: dict[UUID, list[FulfillmentFacts]] = {i: [] for i in ids}
+    for f in Fulfillment.objects.filter(order_id__in=ids).only("pk", "order_id", "status", "handed_over_at"):
+        facts[f.order_id].append(
+            FulfillmentFacts(status=f.status, ready_at=ready_at.get(f.pk), handed_over_at=f.handed_over_at)
+        )
+    return {
+        o.id: _order_progress(
+            status=o.status,
+            method=o.fulfillment_method,
+            fulfillment_status=o.fulfillment_status,
+            received_at=o.submitted_at or o.created_at,
+            confirmed_at=o.confirmed_at,
+            completed_at=completed.get(o.id),
+            fulfillments=facts[o.id],
+        )
+        for o in items
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class ReturnView:
     id: UUID
@@ -822,6 +858,9 @@ __all__ = [
     "expire_quotes",
     "fulfillment",
     "fulfillments",
+    "order_progress",
+    "OrderProgress",
+    "ProgressStep",
     "hand_over",
     "history",
     "mark_ready",

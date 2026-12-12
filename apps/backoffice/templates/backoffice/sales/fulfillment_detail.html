@@ -1,6 +1,6 @@
 {% extends "layouts/gestion.html" %}
 {% load sbt %}
-{% block title %}Exécution {{ f.number }}{% endblock %}
+{% block title %}{{ f.method_label }} {{ f.number }}{% endblock %}
 {% block content %}
 <p class="kicker"><a href="{% url 'backoffice:fulfillments' %}">Retraits et livraisons</a></p>
 <div class="flex flex-wrap items-end justify-between gap-4">
@@ -14,23 +14,23 @@
     <div class="overflow-x-auto"><table class="data-table"><thead><tr><th scope="col">Article</th><th scope="col">Référence</th><th scope="col" class="text-right">Quantité</th></tr></thead>
     <tbody>{% for d, s, q in f.lines %}<tr><td>{{ d }}</td><td class="font-mono text-xs">{{ s }}</td><td class="text-right">{{ q }}</td></tr>{% endfor %}</tbody></table></div>
     {% if f.handed_over_at %}<p class="mt-4 text-sm">Remis le {{ f.handed_over_at|date:"d/m/Y H:i" }} à <strong>{{ f.recipient_name }}</strong> par {{ f.handed_over_by }}.</p>{% endif %}
-    {% if f.override_reason %}<p class="mt-2 text-sm">Dérogation (véhicule non soldé) : {{ f.override_reason }}</p>{% endif %}
+    {% if f.override_reason %}<p class="mt-2 text-sm">Dérogation (commande non soldée) : {{ f.override_reason }}</p>{% endif %}
   </section>
   <div class="grid content-start gap-6">
     <section class="card grid gap-3">
       <h2 class="text-lg font-bold">Actions</h2>
-      {% if finance and finance.balance > 0 %}<p class="rounded-xl border border-gold/50 bg-ink-3 p-3 text-sm">Commande avec véhicule non soldée : reste {{ finance.balance|euros:"2" }}. La remise exige le solde, sauf dérogation de la direction (BR-14).</p>{% endif %}
+      {% if finance and finance.balance > 0 %}<p class="rounded-xl border border-gold/50 bg-ink-3 p-3 text-sm">Commande non soldée : reste {{ finance.balance|euros:"2" }}. La remise exige le solde, sauf dérogation de la direction.</p>{% endif %}
       {% if f.status == "PLANNED" and perms.sales.prepare_fulfillment %}
-      <form method="post" action="{% url 'backoffice:fulfillment_action' f.id 'prete' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Marquer prête (le client est prévenu)</button></form>{% endif %}
+      <form method="post" action="{% url 'backoffice:fulfillment_action' f.id 'prete' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Commande prête : prévenir le client</button></form>{% endif %}
       {% if f.status == "READY" and perms.sales.hand_over %}
       <form class="grid gap-2" method="post" action="{% url 'backoffice:fulfillment_action' f.id 'remettre' %}">{% csrf_token %}
         {% include "backoffice/components/fields.html" with form=form %}
-        <button class="btn btn-sm" type="submit">Enregistrer la remise</button>
+        <button class="btn btn-sm" type="submit">Confirmer la remise au client</button>
       </form>{% endif %}
       {% if f.status == "PLANNED" or f.status == "READY" %}{% if perms.sales.prepare_fulfillment %}
       <form class="grid gap-2" method="post" action="{% url 'backoffice:fulfillment_action' f.id 'annuler' %}">{% csrf_token %}
         <div class="field"><label for="f-cancel">Motif d'annulation</label><input class="form-control" id="f-cancel" name="reason"></div>
-        <button class="btn btn-ghost btn-sm text-danger" type="submit">Annuler l'exécution</button>
+        <button class="btn btn-ghost btn-sm text-danger" type="submit">Annuler la préparation</button>
       </form>{% endif %}{% endif %}
     </section>
     <section class="card"><h2 class="mb-3 text-lg font-bold">Historique</h2>{% include "backoffice/components/history.html" %}</section>
