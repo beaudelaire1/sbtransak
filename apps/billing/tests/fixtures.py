@@ -16,7 +16,8 @@ from apps.sales import api as sales
 
 
 def configure_billing(ctx, *, methods=("CASH", "CARD", "TRANSFER")) -> None:
-    """Paramètres et décisions D-11, D-12 renseignés, comme après validation par l'expert-comptable."""
+    """Identité du vendeur et préfixes saisis par la direction. D-11 et D-12 restent en attente :
+    la facturation n'attend aucune décision (DECISIONS.md, « Facturation sans verrou D-11 / D-12 »)."""
     BusinessSettings.objects.update(
         legal_name="SB Transak Guyane SAS",
         siret="12345678901234",
@@ -29,12 +30,6 @@ def configure_billing(ctx, *, methods=("CASH", "CARD", "TRANSFER")) -> None:
         payment_methods=list(methods),
     )
     cache.clear()
-    for code in ("D-11", "D-12"):
-        gate = core.get_gate(code)
-        if gate.status != "DECIDED":
-            core.decide_gate(
-                ctx, code=code, decision="Validé par l'expert-comptable", expected_version=gate.version
-            )
 
 
 def stocked_part(
@@ -89,7 +84,28 @@ def confirmed_order(ctx, customer, lines):
     return sales.order(order.pk)
 
 
-def deliver_all(ctx, order_id, *, override_reason=""):
+def settle(ctx, order_id, *, method: str = "") -> None:
+    """Encaisse le reste à payer de la commande (virement, à défaut le premier moyen activé)."""
+    from apps.billing import api as billing
+
+    balance = billing.order_finance(order_id).balance
+    if balance <= 0:
+        return
+    methods = core.sales_settings().payment_methods
+    method = method or ("TRANSFER" if "TRANSFER" in methods else methods[0])
+    billing.record_payment(
+        ctx, order_id=order_id, amount=balance, method=method, idempotency_key=f"settle:{order_id}"
+    )
+
+
+def deliver_all(ctx, order_id, *, override_reason="", pay=True):
+    """Prépare, prévient et remet toute la commande.
+
+    Remise après paiement complet (BR-14 étendue, DECISIONS.md 2026-12-11) : le solde est encaissé
+    d'abord, sauf `pay=False` (remise refusée) ou dérogation motivée (`override_reason`).
+    """
+    if pay and not override_reason:
+        settle(ctx, order_id)
     order = sales.order(order_id)
     f = sales.plan_fulfillment(
         ctx,

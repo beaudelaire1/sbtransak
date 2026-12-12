@@ -201,3 +201,26 @@ Les secrets vivent dans les variables d'environnement Coolify ; le fichier compo
 - Le règlement est enregistré avant toute facture ; il est affecté aux factures à leur émission (BIL-07).
   BIL-05 (facture d'acompte pour un acompte encaissé) n'est ni imposé ni signalé par le code : point à
   valider avec l'expert-comptable pour un paiement encaissé avant la facture finale.
+
+## Facturation sans verrou D-11 / D-12 (2026-12-11)
+
+- Décision du client (directeur) : il fixe lui-même la TVA et la numérotation des factures, sans
+  validation préalable par un expert-comptable. Le logiciel ne bloque plus la facturation en attendant
+  D-11 et D-12.
+- TVA (D-11) : taux réglables dans /gestion/ › Paramètres › TVA, par catégorie fiscale de l'article :
+  taux normal et taux réduit de 0 à 100 % (deux décimales au plus), exonéré toujours à 0. Défauts : 0 / 0 / 0.
+  Les taux sont enregistrés dans `DecisionGate(D-11).parameters` (`{"rates": {...}}`), validés côté serveur
+  par `apps.core.domain.tax_rates` (clé inconnue refusée), audités (`decision_gate.tax_rates`) et protégés
+  par la version. Le moteur de taxes les lit que le verrou soit tranché ou non. Trancher D-11 sans
+  paramètres conserve les taux saisis.
+- Un changement de taux ne vaut que pour les prochains chiffrages : le taux reste figé sur les lignes de
+  devis et de commande déjà chiffrées et sur les factures émises.
+- La mention d'exonération (« TVA non applicable, art. 294 du CGI. » par défaut) reste éditable dans les
+  paramètres et s'imprime quand la TVA d'un document vaut 0.
+- Numérotation (D-12) : FAC pour les factures, AV pour les avoirs, préfixe d'acompte distinct (FACAC), soit
+  FAC-2026-00001, AV-2026-00001, FACAC-2026-00001. Une série continue par type et par année, sans trou.
+- L'émission n'exige plus que les données obligatoires de la facture : préfixes (facture, acompte, avoir),
+  raison sociale, SIRET et adresse du vendeur. Le message indique quoi remplir et où
+  (« Renseignez le SIRET dans Paramètres › Entreprise. »).
+- Écran Paramètres : D-11 et D-12 s'affichent « Réglée par la direction », avec le renvoi vers le réglage ;
+  elles ne comptent plus parmi les décisions en attente du tableau de bord. SPEC.md n'est pas modifié.

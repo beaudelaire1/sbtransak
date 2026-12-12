@@ -81,14 +81,13 @@ GATES: tuple[tuple[str, str, str, str], ...] = (
         "D-11",
         "Fiscalité",
         "Régime, taux, mentions",
-        "TVA à 0 avec mention d'exonération (art. 294 du CGI), à valider par l'expert-comptable "
-        "avant la première facture.",
+        "TVA réglée dans Paramètres › TVA.",
     ),
     (
         "D-12",
         "Facturation et caisse",
         "Formats de numérotation, conditions de paiement, obligation de logiciel de caisse certifié",
-        "Émission bloquée tant que le format n'est pas saisi.",
+        "Préfixes réglés dans Paramètres › Entreprise (FAC, AV).",
     ),
     ("D-13", "Compatibilités", "Source des données", "Saisie manuelle, statut « non vérifiée » par défaut."),
     ("D-14", "Disponibilité fournisseurs", "Mode de récupération", "Saisie manuelle des offres."),
@@ -125,3 +124,10 @@ GATES: tuple[tuple[str, str, str, str], ...] = (
         "Import CSV des pièces et des clients au lot 1, si fichiers fournis.",
     ),
 )
+
+
+# Décisions prises par la direction elle-même et réglées dans les paramètres (DECISIONS.md, « Facturation sans
+# verrou D-11 / D-12 ») : aucune fonction n'attend leur décision, l'écran les présente comme réglées.
+SETTINGS_DRIVEN_GATES: dict[str, str] = {
+    code: default for code, _subject, _question, default in GATES if code in ("D-11", "D-12")
+}

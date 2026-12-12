@@ -17,7 +17,8 @@ from apps.vehicles import api as vehicles
 
 
 def tax_parameters() -> dict:
-    return core.require_gate("D-11") if core.is_gate_decided("D-11") else {}
+    """Taux de TVA réglés par la direction (Paramètres › TVA), sans attendre de décision D-11."""
+    return core.tax_parameters()
 
 
 def unit_cost(product_id: UUID, kind: str) -> Decimal:

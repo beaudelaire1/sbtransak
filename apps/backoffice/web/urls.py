@@ -165,6 +165,7 @@ urlpatterns = [
     path("utilisateurs/<uuid:user_id>/reinviter/", gestion.staff_reinvite, name="staff_reinvite"),
     path("parametres/", gestion.settings_page, name="settings"),
     path("parametres/entreprise/", gestion.settings_update, name="settings_update"),
+    path("parametres/tva/", gestion.settings_tax, name="settings_tax"),
     path("parametres/verrous/<str:code>/", gestion.gate_decide, name="gate_decide"),
     path("audit/", gestion.audit_log, name="audit"),
     path("supervision/", gestion.supervision, name="supervision"),
