@@ -202,3 +202,36 @@ def test_sitemap_and_robots(client, shop):
 def test_home_shows_real_catalogue(client, shop):
     html = client.get(reverse("storefront:home")).content.decode()
     assert "Toyota Hilux 2.4 D-4D" in html and "Plaquettes avant" in html
+
+
+def test_home_brand_cards_open_the_brand_catalogue_not_the_contact_form(client, shop):
+    """Régression : les cartes de marque menaient au formulaire « Présenter mon projet »."""
+    import re
+
+    html = client.get(reverse("storefront:home")).content.decode()
+    cards = re.findall(r'<a class="brand-card[^"]*" href="([^"]+)"', html)
+    assert len(cards) == 4
+    assert all(href.startswith(reverse("storefront:vehicles") + "?marque=") for href in cards)
+    assert "?marque=mercedes-benz" in html and "Sur commande depuis la France" in html
+
+
+def test_brand_catalogue_lists_the_brand_or_explains_it_is_on_order(client, shop, boss):
+    from apps.autodata import api as autodata
+
+    toyota = client.get(reverse("storefront:vehicles"), {"marque": "toyota"}).content.decode()
+    assert "Toyota Hilux 2.4 D-4D" in toyota and "<h1" in toyota and ">Toyota</h1>" in toyota
+    autodata.save_make(boss, name="Audi")
+    audi = client.get(reverse("storefront:vehicles"), {"marque": "audi"}).content.decode()
+    assert "Aucune Audi en ligne pour le moment" in audi and "Toyota Hilux" not in audi
+    assert '<option value="audi" selected>Audi</option>' in audi
+    bmw = client.get(reverse("storefront:vehicles"), {"marque": "bmw"}).content.decode()
+    assert ">BMW</h1>" in bmw and "Aucune BMW en ligne" in bmw
+
+
+def test_home_carousel_shows_price_and_see_more_link(client, shop):
+    html = client.get(reverse("storefront:home")).content.decode()
+    detail = reverse("storefront:vehicle_detail", args=[shop["vproduct"].slug])
+    assert 'x-data="carousel"' in html and 'aria-roledescription="carrousel"' in html
+    assert f'class="btn btn-ghost btn-sm carousel-more" href="{detail}"' in html
+    assert '<span class="price-now">28\u202f900\xa0€</span>' in html  # prix sur la diapositive
+    assert "Mettre en pause" not in html  # libellés posés par le script, aucun code inline (CSP)

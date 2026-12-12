@@ -65,6 +65,59 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
+  // Carrousel de véhicules (accueil) : flèches, défilement automatique, pause.
+  window.Alpine.data("carousel", () => ({
+    paused: false,
+    held: false,
+    timer: null,
+    init() {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) this.paused = true;
+      this.timer = setInterval(() => {
+        if (!this.paused && !this.held && !document.hidden) this.step(1, true);
+      }, 5000);
+    },
+    destroy() {
+      clearInterval(this.timer);
+    },
+    step(direction, wrap) {
+      const track = this.$refs.track;
+      const slide = track.querySelector(".carousel-slide");
+      if (!slide) return;
+      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      const width = slide.getBoundingClientRect().width + gap;
+      const end = track.scrollWidth - track.clientWidth - 2;
+      if (direction > 0 && track.scrollLeft >= end) {
+        if (wrap) track.scrollTo({ left: 0, behavior: "smooth" });
+        return;
+      }
+      track.scrollBy({ left: direction * width, behavior: "smooth" });
+    },
+    next() {
+      this.step(1, true);
+    },
+    prev() {
+      this.step(-1, false);
+    },
+    hold() {
+      this.held = true;
+    },
+    release() {
+      this.held = false;
+    },
+    toggle() {
+      this.paused = !this.paused;
+    },
+    get pausedAttr() {
+      return this.paused ? "true" : "false";
+    },
+    get toggleLabel() {
+      return this.paused ? "Reprendre le défilement automatique" : "Mettre en pause le défilement automatique";
+    },
+    get toggleIcon() {
+      return this.paused ? "▶" : "❚❚";
+    },
+  }));
+
   // Message éphémère.
   window.Alpine.data("flash", () => ({
     show: true,

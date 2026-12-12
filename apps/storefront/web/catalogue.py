@@ -40,15 +40,33 @@ def _query_without(request: HttpRequest, *keys: str) -> str:
     return params.urlencode()
 
 
+def _home_brand(slug: str):
+    """Marque de l'accueil absente du référentiel (aucun véhicule saisi) : nom affiché quand même."""
+    from types import SimpleNamespace
+
+    from django.utils.text import slugify
+
+    from apps.storefront.web.public import HOME_BRANDS
+
+    names = {slugify(b["name"]): b["name"] for b in HOME_BRANDS}
+    return SimpleNamespace(slug=slug, name=names[slug]) if slug in names else None
+
+
 @require_GET
 def vehicle_list(request: HttpRequest) -> HttpResponse:
     filters = cat.vehicle_filters(request.GET)
     page, cards = vehicles.search(filters, _page_number(request))
+    facets = vehicles.facets()
+    make = (autodata.make_by_slug(filters.make) or _home_brand(filters.make)) if filters.make else None
+    if make and all(m["slug"] != make.slug for m in facets["makes"]):
+        # Marque connue sans véhicule en ligne (lien depuis l'accueil) : elle reste affichée et choisie.
+        facets = {**facets, "makes": [*facets["makes"], {"slug": make.slug, "name": make.name}]}
     context = {
+        "make": make,
         "filters": filters,
         "page": page,
         "tiles": cat.vehicle_tiles(cards),
-        "facets": vehicles.facets(),
+        "facets": facets,
         "choices": vehicles.choices(),
         "features": autodata.features(),
         "sorts": vehicles.SORTS,

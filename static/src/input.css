@@ -795,6 +795,37 @@
   .page-head {
     @apply pt-36 pb-10;
   }
+  /* Page de paiement : emplacement du formulaire de carte Stripe (hauteur réservée, sans saut). */
+  #payment-submit:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .payment-element {
+    @apply min-h-[220px] rounded-xl border border-line bg-ink-3/40 p-4;
+  }
+  /* Carrousel de véhicules de l'accueil (bande à défilement horizontal, aimantée). */
+  .carousel {
+    @apply relative;
+  }
+  .carousel-track {
+    @apply -mx-1 flex snap-x snap-mandatory gap-5 overflow-x-auto px-1 pb-4;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .carousel-track:focus-visible {
+    @apply rounded-[var(--radius-card)] outline-2 outline-offset-4 outline-gold;
+  }
+  .carousel-slide {
+    @apply shrink-0 basis-[85%] snap-start sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-2.5rem)/3)];
+  }
+  .carousel-more {
+    @apply relative z-10;
+  }
+  .carousel-controls {
+    @apply mt-4 flex justify-end gap-2;
+  }
+  .carousel-btn {
+    @apply grid size-11 place-items-center rounded-full border border-line bg-ink-2 text-cream transition-colors hover:border-gold hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold;
+  }
   .tile-grid {
     @apply grid gap-5 sm:grid-cols-2 lg:grid-cols-3;
   }

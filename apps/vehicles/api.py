@@ -299,6 +299,14 @@ def published_count() -> int:
     return _public.public_queryset().count()
 
 
+def public_counts_by_make() -> dict[str, int]:
+    """Nombre de véhicules visibles au public, par slug de marque."""
+    from django.db.models import Count
+
+    rows = _public.public_queryset().values("model__make__slug").annotate(n=Count("pk"))
+    return {r["model__make__slug"]: r["n"] for r in rows}
+
+
 def latest(limit: int = 8) -> list[VehicleCard]:
     qs = (
         _public.public_queryset()
@@ -359,6 +367,7 @@ __all__ = [
     "display_status",
     "facets",
     "latest",
+    "public_counts_by_make",
     "lifecycle_of",
     "mark_ready",
     "normalize_vin",
