@@ -39,7 +39,7 @@ QUOTE_MACHINE = StateMachine(
 
 class OrderStatus(models.TextChoices):
     DRAFT = "DRAFT", "Brouillon"
-    SUBMITTED = "SUBMITTED", "Soumise"
+    SUBMITTED = "SUBMITTED", "À confirmer"
     CONFIRMED = "CONFIRMED", "Confirmée"
     REJECTED = "REJECTED", "Rejetée"
     COMPLETED = "COMPLETED", "Terminée"
@@ -76,7 +76,7 @@ ORDER_MACHINE = StateMachine(
 
 
 class FulfillmentStatus(models.TextChoices):
-    PLANNED = "PLANNED", "Planifiée"
+    PLANNED = "PLANNED", "En préparation"
     READY = "READY", "Prête"
     HANDED_OVER = "HANDED_OVER", "Remise au client"
     CANCELLED = "CANCELLED", "Annulée"

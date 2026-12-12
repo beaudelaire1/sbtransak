@@ -107,6 +107,7 @@ def home(request: HttpRequest) -> HttpResponse:
         quotes = sales.customer_quotes(customer_id)
         context |= {
             "orders": orders[:5],
+            "progress": sales.order_progress(orders[:5]),
             "open_orders": sum(1 for o in orders if o.status in ("SUBMITTED", "CONFIRMED")),
             "quotes_to_answer": sum(1 for q in quotes if q.status == "SENT"),
             "favorites": len(catalog.favorite_product_ids(request.user.pk)),
@@ -301,7 +302,8 @@ def quote_pdf(request: HttpRequest, customer_id: UUID, number: str, version_no: 
 def order_list(request: HttpRequest, customer_id: UUID) -> HttpResponse:
     items = sales.customer_orders(customer_id)
     paid = billing.paid_amounts([o.id for o in items])
-    return render(request, "customer_account/orders.html", {"items": items, "paid": paid})
+    context = {"items": items, "paid": paid, "progress": sales.order_progress(items)}
+    return render(request, "customer_account/orders.html", context)
 
 
 def _payment_url(order_id: UUID) -> str:
@@ -321,7 +323,7 @@ def order_detail(request: HttpRequest, customer_id: UUID, number: str) -> HttpRe
     context = {
         "order": order,
         "finance": finance,
-        "history": sales.history("order", order.id),
+        "progress": sales.order_progress([order])[order.id],
         "invoices": [i for i in billing.customer_invoices(customer_id) if i.order_id == order.id],
         "returns": sales.customer_returns_for_order(order.id),
         "payment_url": _payment_url(order.id) if finance and finance.balance > 0 else "",

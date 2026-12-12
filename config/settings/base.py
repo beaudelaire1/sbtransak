@@ -23,6 +23,7 @@ CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 MODULES = [
     "core",
     "identity",
+    "einvoicing",
     "parties",
     "autodata",
     "content",
@@ -271,13 +272,25 @@ SECURE_CSP = {
     "img-src": [CSP.SELF, "data:", *CSP_IMAGE_HOSTS],
     "font-src": [CSP.SELF],
     "connect-src": [CSP.SELF],
-    # Paiement en ligne : la page de paiement redirige vers Stripe Checkout (D-04).
-    "form-action": [CSP.SELF, "https://checkout.stripe.com"],
+    "form-action": [CSP.SELF],  # paiement par carte intégré à la page : plus de redirection Stripe
     "frame-src": [CSP.SELF, *_TURNSTILE_HOSTS],
     "frame-ancestors": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "object-src": [CSP.NONE],
     "report-uri": ["/securite/csp/"],  # violations journalisées (core.web.public.csp_report)
+}
+
+# Page de paiement uniquement (formulaire de carte Stripe intégré) : hôtes exigés par Stripe.js.
+# https://docs.stripe.com/security/guide (Content Security Policy › Stripe.js et Link)
+STRIPE_JS_URL = "https://js.stripe.com/endive/stripe.js"
+_STRIPE_FRAMES = ["https://js.stripe.com", "https://*.js.stripe.com", "https://hooks.stripe.com"]
+_LINK = ["https://link.com", "https://*.link.com"]
+PAYMENT_CSP = {
+    **SECURE_CSP,
+    "script-src": [*SECURE_CSP["script-src"], "https://js.stripe.com", "https://*.js.stripe.com"],
+    "frame-src": [*SECURE_CSP["frame-src"], *_STRIPE_FRAMES, *_LINK],
+    "connect-src": [CSP.SELF, "https://api.stripe.com", *_LINK],
+    "img-src": [*SECURE_CSP["img-src"], "https://*.stripe.com", "https://*.link.com"],
 }
 
 # E-mail (port EmailSender, ARCHITECTURE.md §5.14). Réglage MAILERS de Django 6.1.
@@ -301,7 +314,28 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Adresse publique du site, utilisée pour les liens absolus des e-mails (sans / final).
 # Paiement en ligne (D-04). Vides : paiement en ligne masqué et refusé côté serveur.
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")  # publique : servie à la page de paiement
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+# Facturation électronique (apps.einvoicing). Factur-X toujours produit à l'émission ; dépôt sur une
+# plateforme agréée seulement si EINVOICING_PDP_PROVIDER est renseigné (b2brouter ou iopole).
+INVOICING = {
+    "FACTURX_PROFILE": env("EINVOICING_FACTURX_PROFILE", default="EN16931"),
+    "PDP": {
+        "PROVIDER": env("EINVOICING_PDP_PROVIDER", default=""),
+        "SANDBOX": env.bool("EINVOICING_PDP_SANDBOX", default=True),
+        "BASE_URL": env("EINVOICING_PDP_BASE_URL", default=""),
+        "API_KEY": env("EINVOICING_PDP_API_KEY", default=""),
+        "ACCOUNT_ID": env("EINVOICING_PDP_ACCOUNT_ID", default=""),
+        "API_VERSION": env("EINVOICING_PDP_API_VERSION", default=""),
+        "OAUTH_CLIENT_ID": env("EINVOICING_PDP_OAUTH_CLIENT_ID", default=""),
+        "OAUTH_CLIENT_SECRET": env("EINVOICING_PDP_OAUTH_CLIENT_SECRET", default=""),
+        "TOKEN_PATH": env("EINVOICING_PDP_TOKEN_PATH", default="/oauth/token"),
+        "API_PREFIX": env("EINVOICING_PDP_API_PREFIX", default="/v1"),
+        "WEBHOOK_SECRET": env("EINVOICING_PDP_WEBHOOK_SECRET", default=""),
+        "TIMEOUT_SECONDS": env.int("EINVOICING_PDP_TIMEOUT_SECONDS", default=20),
+        "RETRY_MAX_ATTEMPTS": env.int("EINVOICING_PDP_RETRY_MAX_ATTEMPTS", default=5),
+    },
+}
 SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000").rstrip("/")
 
 # Admin Django sur un chemin non devinable (SUPER_ADMIN avec 2FA uniquement).

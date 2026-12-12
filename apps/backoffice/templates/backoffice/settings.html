@@ -21,7 +21,7 @@
       <p class="mt-1 text-xs text-muted">{{ gate.decided_by }} · {{ gate.decided_at|date:"d/m/Y H:i" }}</p>
       {% endif %}
     </div>
-    <span class="badge {% if gate.status == 'DECIDED' %}badge-ok{% else %}badge-gold{% endif %}">{{ gate.status_label }}</span>
+    <span class="badge {% if gate.status == 'DECIDED' or gate.settings_driven %}badge-ok{% else %}badge-gold{% endif %}">{{ gate.status_label }}</span>
   </div>
   {% if can_decide %}
   <details class="mt-4" {% if form %}open{% endif %}>
@@ -43,6 +43,38 @@
     {% endfor %}
   </div>
 </section>
+
+{% if tax %}
+<section id="tva" class="mt-14">
+  <h2 class="display text-2xl">TVA</h2>
+  <p class="mt-2 max-w-3xl text-sm text-muted">Taux appliqués selon la catégorie fiscale de chaque article. Un changement ne vaut que pour les prochains chiffrages : les lignes déjà chiffrées, les commandes et les factures émises gardent leur taux.</p>
+  <div class="card mt-6 grid gap-6 md:grid-cols-2">
+    {% if can_manage_settings %}
+    <form class="grid content-start gap-4" method="post" action="{% url 'backoffice:settings_tax' %}">
+      {% csrf_token %}
+      {% if tax_form.non_field_errors %}<p class="error" role="alert">{{ tax_form.non_field_errors|join:" " }}</p>{% endif %}
+      {{ tax_form.version }}
+      {% for field in tax_form.visible_fields %}
+        {% include "components/field.html" %}
+      {% endfor %}
+      <p class="text-sm"><span class="text-muted">Exonéré :</span> 0 % (non modifiable)</p>
+      <button class="btn btn-sm justify-self-start" type="submit">Enregistrer les taux</button>
+    </form>
+    {% else %}
+    <dl class="grid content-start gap-2 text-sm">
+      <div><dt class="inline text-muted">Taux normal :</dt> <dd class="inline">{{ tax.standard }} %</dd></div>
+      <div><dt class="inline text-muted">Taux réduit :</dt> <dd class="inline">{{ tax.reduced }} %</dd></div>
+      <div><dt class="inline text-muted">Exonéré :</dt> <dd class="inline">0 %</dd></div>
+    </dl>
+    {% endif %}
+    <div class="text-sm">
+      <p class="font-semibold">Mention imprimée quand la TVA d'un document vaut 0</p>
+      <p class="mt-2 rounded-xl border border-line px-4 py-3">{{ tax_exemption_text|default:"Aucune mention saisie." }}</p>
+      <p class="mt-2 text-xs text-muted">Modifiable ci-dessous, dans « Mention d'exonération de TVA ».</p>
+    </div>
+  </div>
+</section>
+{% endif %}
 
 <section id="entreprise" class="mt-14">
   <h2 class="display text-2xl">Coordonnées et paramètres de l'entreprise</h2>

@@ -14,11 +14,13 @@ from decimal import Decimal
 from typing import Any
 
 from apps.core import gates, selectors, settings_store
+from apps.core.domain.tax_rates import validate_tax_parameters
 from apps.core.sequences import next_number
 from apps.core.services.decide_gate import decide_gate, reopen_gate
 from apps.core.services.record_access import record_access
 from apps.core.services.requeue_event import requeue_event
 from apps.core.services.update_business_settings import EDITABLE_FIELDS, update_business_settings
+from apps.core.services.update_tax_rates import update_tax_rates
 
 require_gate = gates.require
 is_gate_decided = gates.is_decided
@@ -49,6 +51,7 @@ class GateView:
     decided_by: str
     decided_at: datetime | None
     version: int
+    settings_driven: bool = False
 
 
 def business_info() -> BusinessInfo:
@@ -158,6 +161,41 @@ def business_settings_values() -> tuple[int, dict[str, Any]]:
     return obj.version, {f: getattr(obj, f) for f in EDITABLE_FIELDS}
 
 
+@dataclass(frozen=True, slots=True)
+class TaxRatesView:
+    """Taux de TVA (en %) réglés dans Paramètres › TVA, appliqués aux prochains chiffrages."""
+
+    standard: Decimal
+    reduced: Decimal
+    exempt: Decimal
+    version: int
+    gate_decided: bool
+
+
+def tax_rates() -> TaxRatesView:
+    from apps.core.domain.gates import GateStatus
+    from apps.core.domain.tax_rates import TAX_GATE, current_rates
+
+    gate = selectors.decision_gates().get(code=TAX_GATE)
+    rates = current_rates(gate.parameters)
+    return TaxRatesView(
+        standard=rates["STANDARD"],
+        reduced=rates["REDUCED"],
+        exempt=rates["EXEMPT"],
+        version=gate.version,
+        gate_decided=gate.status == GateStatus.DECIDED,
+    )
+
+
+def tax_parameters() -> dict[str, dict[str, str]]:
+    """Taux de TVA enregistrés (paramètres de D-11), que le verrou soit tranché ou non."""
+    from apps.core.domain.tax_rates import TAX_GATE, current_rates
+    from apps.core.models import DecisionGate
+
+    gate = DecisionGate.objects.only("parameters").get(code=TAX_GATE)
+    return {"rates": {key: str(value) for key, value in current_rates(gate.parameters).items()}}
+
+
 def list_gates() -> list[GateView]:
     return [_gate_view(g) for g in selectors.decision_gates()]
 
@@ -167,9 +205,14 @@ def get_gate(code: str) -> GateView:
 
 
 def pending_gate_count() -> int:
-    from apps.core.domain.gates import GateStatus
+    from apps.core.domain.gates import SETTINGS_DRIVEN_GATES, GateStatus
 
-    return selectors.decision_gates().filter(status=GateStatus.PENDING).count()
+    return (
+        selectors.decision_gates()
+        .filter(status=GateStatus.PENDING)
+        .exclude(code__in=SETTINGS_DRIVEN_GATES)
+        .count()
+    )
 
 
 def outbox_health() -> dict[str, int]:
@@ -311,17 +354,23 @@ def _audit_view(e) -> AuditView:
 
 
 def _gate_view(g) -> GateView:
+    from apps.core.domain.gates import SETTINGS_DRIVEN_GATES
+
+    settings_driven = g.code in SETTINGS_DRIVEN_GATES
     return GateView(
         code=g.code,
         subject=g.subject,
         question=g.question,
-        default_behaviour=g.default_behaviour,
+        default_behaviour=SETTINGS_DRIVEN_GATES.get(g.code, g.default_behaviour),
         status=g.status,
-        status_label=g.get_status_display(),
+        status_label="Réglée par la direction"
+        if settings_driven and g.status != "DECIDED"
+        else g.get_status_display(),
         decision=g.decision,
         decided_by=g.decided_by.get_full_name() if g.decided_by else "",
         decided_at=g.decided_at,
         version=g.version,
+        settings_driven=settings_driven,
     )
 
 
@@ -353,4 +402,9 @@ __all__ = [
     "system_checks",
     "task_stats",
     "update_business_settings",
+    "TaxRatesView",
+    "tax_parameters",
+    "tax_rates",
+    "update_tax_rates",
+    "validate_tax_parameters",
 ]

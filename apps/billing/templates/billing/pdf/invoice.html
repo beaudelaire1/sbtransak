@@ -1,27 +1,210 @@
-{% extends "pdf/base.html" %}
-{% block title %}{{ invoice.get_kind_display }} {{ invoice.number }}{% endblock %}
-{% block heading %}<h1>{{ invoice.get_kind_display }}</h1><div><strong>{{ invoice.number }}</strong></div><div class="muted small">émise le {{ invoice.issue_date|date:"d/m/Y" }}{% if invoice.kind != "CREDIT_NOTE" %} · échéance le {{ invoice.due_date|date:"d/m/Y" }}{% endif %}</div><div class="muted small">Commande {{ order.number }}{% if invoice.credited_invoice_id %} · avoir sur la facture {{ invoice.credited_invoice.number }}{% endif %}</div>{% endblock %}
-{% block content %}
+<!doctype html>
+{% load l10n %}
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ doc_label }} {{ invoice.number }}</title>
+<style>
+  /* Mise en forme reprise du gabarit de facture du studio, aux couleurs de SB Transak.
+     Polices servies depuis static/ (aucune ressource externe : url_fetcher limité à static/ et data:). */
+  @font-face { font-family: "Inter"; src: url("fonts/inter-latin-wght.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Space Grotesk"; src: url("fonts/space-grotesk-latin-wght.woff2") format("woff2"); font-weight: 300 700; }
+
+  @page {
+    size: A4;
+    margin: 12mm 12mm 30mm;
+    @bottom-center { content: element(footer); width: 100%; }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 8.6pt/1.45 "Inter", "DejaVu Sans", sans-serif; color: #07080a; }
+  .display { font-family: "Space Grotesk", "Inter", sans-serif; }
+  .muted { color: #6b6f76; }
+
+  /* En-tête */
+  .header { background: #07080a; color: #f6f7fb; border-radius: 10px; padding: 16px 22px;
+            display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 17pt; letter-spacing: .04em; color: #f3f1ec; }
+  .logo b { color: #d6a53a; }
+  .logo small { display: block; font: 600 6.5pt "Inter", sans-serif; letter-spacing: .32em; color: #f0d384; margin-top: 2px; }
+  .doc-header { text-align: right; }
+  .doc-type { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 20pt; letter-spacing: -.02em; color: #fff; line-height: 1.1; }
+  .doc-number { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 10.5pt; color: #d6a53a; }
+
+  /* Bandeau des informations */
+  .meta { background: #f6f7fb; border-bottom: 3px solid #d6a53a; border-radius: 0 0 8px 8px;
+          margin: 0 6px; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .meta-info { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .meta-item .label, .label-caps { font-size: 6pt; text-transform: uppercase; letter-spacing: .1em; color: #6b6f76; }
+  .meta-item strong { display: block; font-size: 8.8pt; font-weight: 600; }
+  .total-badge { background: #07080a; color: #fff; border: 1.5px solid #d6a53a; border-radius: 8px; padding: 8px 16px; text-align: center; white-space: nowrap; }
+  .total-badge .label { font-size: 6.5pt; text-transform: uppercase; letter-spacing: .1em; color: #f0d384; }
+  .total-badge .amount { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 15pt; }
+
+  /* Parties */
+  .parties { display: flex; gap: 12px; margin: 14px 0 10px; }
+  .party { flex: 1; border-radius: 8px; padding: 10px 14px; border: 1px solid #e5e7eb; }
+  .party.emitter { background: #f6f7fb; border-left: 3px solid #07080a; }
+  .party.client { border-left: 3px solid #d6a53a; }
+  .party-label { font-size: 6pt; font-weight: 700; text-transform: uppercase; letter-spacing: .16em; margin-bottom: 4px; }
+  .party.emitter .party-label { color: #07080a; }
+  .party.client .party-label { color: #805b0a; }
+  .party-name { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 10.5pt; margin-bottom: 2px; }
+  .party-details { font-size: 7.8pt; color: #374151; }
+
+  /* Statut et motif */
+  .status { display: inline-block; border-radius: 6px; padding: 4px 10px; font-size: 7.5pt; font-weight: 600; margin: 0 0 8px; }
+  .status.paid { background: rgba(23, 130, 71, .1); color: #178247; border: 1px solid rgba(23, 130, 71, .3); }
+  .status.pending { background: rgba(214, 165, 58, .12); color: #805b0a; border: 1px solid rgba(214, 165, 58, .45); }
+  .status.credit { background: #f6f7fb; color: #07080a; border: 1px solid #d6dae1; }
+  .reason { margin: 0 0 8px; font-size: 8pt; }
+
+  /* Lignes */
+  table { width: 100%; border-collapse: collapse; }
+  .items { table-layout: fixed; font-size: 7.8pt; }
+  .items thead { display: table-header-group; }
+  .items th { background: #07080a; color: #fff; font-size: 6.5pt; font-weight: 600; text-transform: uppercase;
+              letter-spacing: .06em; padding: 7px 6px; text-align: left; border: 1px solid #07080a; }
+  .items td { padding: 6px; border: 1px solid #e5e7eb; vertical-align: top; overflow-wrap: anywhere; }
+  .items tbody tr { break-inside: avoid; }
+  .items tbody tr:last-child td { border-bottom: 2px solid #d6a53a; }
+  .items .ref { display: block; font-size: 6.6pt; color: #6b6f76; margin-top: 1px; }
+  .items .item { font-weight: 600; }
+  .num, .items th.num, .vat-box th.num { text-align: right; white-space: nowrap; }
+  .center, .items th.center { text-align: center; }
+  .amount { font-family: "Space Grotesk", sans-serif; font-weight: 600; }
+  col.c-desc { width: 40%; } col.c-qty { width: 7%; } col.c-pu { width: 14%; } col.c-disc { width: 11%; }
+  col.c-vat { width: 9%; } col.c-total { width: 19%; }
+
+  /* Totaux et ventilation de TVA */
+  .summary { display: flex; gap: 14px; margin-top: 12px; break-inside: avoid; }
+  .vat-box { flex: 1; }
+  .vat-box table { font-size: 7.4pt; }
+  .vat-box th { font-size: 6pt; text-transform: uppercase; letter-spacing: .08em; color: #6b6f76; font-weight: 600;
+                border-bottom: 1px solid #d6dae1; padding: 4px 6px; text-align: left; }
+  .vat-box td { padding: 4px 6px; border-bottom: 1px solid #eef0f3; }
+  .vat-note { margin-top: 6px; font-size: 7.2pt; color: #374151; }
+  .totals { width: 78mm; background: #f6f7fb; border-radius: 8px; padding: 10px 12px; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 8.4pt; }
+  .row .label { color: #6b6f76; }
+  .row .value { font-family: "Space Grotesk", sans-serif; font-weight: 600; }
+  .row.sub { border-bottom: 1px dashed #d6dae1; padding-bottom: 6px; margin-bottom: 3px; }
+  .row.grand { background: #07080a; color: #fff; border-radius: 6px; padding: 7px 10px; margin-top: 6px; }
+  .row.grand .label { color: #f0d384; font-weight: 600; }
+  .row.grand .value { font-size: 12.5pt; color: #fff; }
+  .row.due { border-top: 1px solid #d6a53a; margin-top: 6px; padding-top: 6px; }
+  .row.due .label { color: #07080a; font-weight: 700; }
+  .words { margin-top: 7px; padding-top: 6px; border-top: 1px dashed #d6dae1; }
+  .words .value { font-size: 7.6pt; font-style: italic; }
+
+  /* Paiement et mentions */
+  .payment { display: flex; gap: 12px; margin-top: 12px; break-inside: avoid; }
+  .box { flex: 1; background: #f6f7fb; border-radius: 8px; padding: 9px 12px; }
+  .box h3 { margin: 0 0 4px; font-size: 8.4pt; font-weight: 700; }
+  .box p { margin: 0; font-size: 7.6pt; color: #374151; }
+  .mentions { margin-top: 12px; padding: 8px 12px; border: 1px solid #e5e7eb; border-left: 3px solid #d6a53a;
+              border-radius: 6px; font-size: 7pt; color: #374151; break-inside: avoid; }
+
+  /* Pied de page (répété sur chaque page) */
+  .footer { position: running(footer); width: 186mm; background: #17191d; color: #e5e7eb; border-top: 3px solid #d6a53a;
+            border-radius: 6px; padding: 7px 14px; display: flex; gap: 16px; font-size: 6.4pt; }
+  .footer .brand { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 9pt; color: #fff; }
+  .footer .brand b { color: #d6a53a; }
+  .footer .tagline { font-size: 5.6pt; letter-spacing: .12em; text-transform: uppercase; color: #9a9a9f; }
+  .footer .col { flex: 1; }
+  .footer h5 { margin: 0 0 1px; font-size: 5.8pt; letter-spacing: .1em; text-transform: uppercase; color: #d6a53a; }
+  .footer .legal { text-align: right; white-space: nowrap; }
+  .footer .pageno::after { content: counter(page) " / " counter(pages); }
+</style>
+</head>
+<body>
 {% with seller=invoice.seller_snapshot customer=invoice.customer_snapshot %}
-<table style="margin-bottom:14px"><tr>
-  <td style="border:0;width:50%;padding-left:0"><div class="muted small">Vendeur</div><strong>{{ seller.legal_name }}</strong>{% if seller.trade_name != seller.legal_name %}<br>{{ seller.trade_name }}{% endif %}{% for l in seller.address %}<br>{{ l }}{% endfor %}{% if seller.siret %}<br>SIRET {{ seller.siret }}{% endif %}{% if seller.vat_number %}<br>N° TVA {{ seller.vat_number }}{% endif %}{% if seller.email %}<br>{{ seller.email }}{% endif %}</td>
-  <td style="border:0"><div class="muted small">Client</div><strong>{{ customer.name }}</strong>{% for l in customer.address %}<br>{{ l }}{% endfor %}{% if customer.siret %}<br>SIRET {{ customer.siret }}{% endif %}{% if customer.vat_number %}<br>N° TVA {{ customer.vat_number }}{% endif %}</td>
-</tr></table>
-{% endwith %}
-{% if invoice.reason %}<p><strong>Motif.</strong> {{ invoice.reason }}</p>{% endif %}
-<table>
-  <thead><tr><th>Désignation</th><th>Réf.</th><th class="num">Qté</th><th class="num">Prix unitaire HT</th><th class="num">Remise</th><th class="num">TVA</th><th class="num">Total HT</th></tr></thead>
+<div class="footer">
+  <div><div class="brand">SB <b>TRANSAK</b></div><div class="tagline">{{ business.tagline }}</div></div>
+  <div class="col"><h5>Contact</h5>{% for l in seller.address %}{{ l }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if seller.phones %}<br>{{ seller.phones|join:" · " }}{% endif %}{% if seller.email %}<br>{{ seller.email }}{% endif %}</div>
+  <div class="col"><h5>Légal</h5>{{ seller.legal_name }}{% if seller.siret %}<br>SIRET {{ seller.siret }}{% endif %}{% if seller.vat_number %}<br>N° TVA {{ seller.vat_number }}{% endif %}</div>
+  <div class="legal"><h5>N° {{ invoice.number }}</h5>Page <span class="pageno"></span></div>
+</div>
+
+<div class="header">
+  <div class="logo">SB <b>TRANSAK</b><small>GUYANE</small></div>
+  <div class="doc-header"><div class="doc-type">{{ doc_label|upper }}</div><div class="doc-number">{{ invoice.number }}</div></div>
+</div>
+<div class="meta">
+  <div class="meta-info">
+    <div class="meta-item"><span class="label">Date d'émission</span><strong>{{ invoice.issue_date|date:"d/m/Y" }}</strong></div>
+    {% if not is_credit and invoice.due_date %}<div class="meta-item"><span class="label">Échéance</span><strong>{{ invoice.due_date|date:"d/m/Y" }}</strong></div>{% endif %}
+    <div class="meta-item"><span class="label">Commande</span><strong>{{ order.number }}</strong></div>
+    {% if invoice.credited_invoice_id %}<div class="meta-item"><span class="label">Facture d'origine</span><strong>{{ invoice.credited_invoice.number }} du {{ invoice.credited_invoice.issue_date|date:"d/m/Y" }}</strong></div>{% endif %}
+  </div>
+  <div class="total-badge"><div class="label">{% if is_credit %}Montant crédité{% elif settled %}Montant réglé{% else %}Net à payer{% endif %}</div><div class="amount">{{ due|euros:"2" }}</div></div>
+</div>
+
+<div class="parties">
+  <div class="party emitter">
+    <div class="party-label">Vendeur</div>
+    <div class="party-name">{{ seller.legal_name }}</div>
+    <div class="party-details">{% if seller.trade_name and seller.trade_name != seller.legal_name %}{{ seller.trade_name }}<br>{% endif %}{% for l in seller.address %}{{ l }}<br>{% endfor %}{% if seller.siret %}SIRET {{ seller.siret }}{% endif %}{% if seller.vat_number %}<br>N° TVA {{ seller.vat_number }}{% endif %}</div>
+  </div>
+  <div class="party client">
+    <div class="party-label">{% if is_credit %}Client crédité{% else %}Facturé à{% endif %}</div>
+    <div class="party-name">{{ customer.name }}</div>
+    <div class="party-details">{% for l in customer.address %}{{ l }}<br>{% endfor %}{% if customer.email %}{{ customer.email }}{% endif %}{% if customer.phone %}<br>{{ customer.phone }}{% endif %}{% if customer.siret %}<br>SIRET {{ customer.siret }}{% endif %}{% if customer.vat_number %}<br>N° TVA {{ customer.vat_number }}{% endif %}</div>
+  </div>
+</div>
+
+{% if is_credit %}<div class="status credit">Avoir sur la facture {{ invoice.credited_invoice.number }}</div>
+{% elif settled %}<div class="status paid">✓ Réglée</div>
+{% else %}<div class="status pending">En attente de règlement</div>{% endif %}
+{% if invoice.reason %}<p class="reason"><strong>Motif :</strong> {{ invoice.reason }}</p>{% endif %}
+
+<table class="items">
+  <colgroup><col class="c-desc"><col class="c-qty"><col class="c-pu"><col class="c-disc"><col class="c-vat"><col class="c-total"></colgroup>
+  <thead><tr><th>Désignation</th><th class="center">Qté</th><th class="num">Prix unit. HT</th><th class="num">Remise</th><th class="center">TVA</th><th class="num">Total HT</th></tr></thead>
   <tbody>
-    {% for line in lines %}<tr><td>{{ line.description_snapshot }}</td><td>{{ line.sku_snapshot|default:"—" }}</td><td class="num">{{ line.quantity }}</td><td class="num">{{ line.unit_price|floatformat:2 }} €</td><td class="num">{% if line.discount_amount %}−{{ line.discount_amount|floatformat:2 }} €{% else %}—{% endif %}</td><td class="num">{{ line.tax_rate|floatformat:"-2" }} %</td><td class="num">{{ line.line_net|floatformat:2 }} €</td></tr>{% endfor %}
+    {% for line in lines %}
+    <tr>
+      <td><span class="item">{{ line.description_snapshot }}</span>{% if line.sku_snapshot %}<span class="ref">Réf. {{ line.sku_snapshot }}</span>{% endif %}</td>
+      <td class="center">{{ line.quantity }}</td>
+      <td class="num amount">{{ line.unit_price|euros:"2" }}</td>
+      <td class="num">{% if line.discount_amount %}−{{ line.discount_amount|euros:"2" }}{% else %}—{% endif %}</td>
+      <td class="center">{{ line.tax_rate|floatformat:"-2" }} %</td>
+      <td class="num amount">{{ line.line_net|euros:"2" }}</td>
+    </tr>
+    {% endfor %}
   </tbody>
 </table>
-<table style="width:50%;margin:12px 0 0 auto">
-  <tr><td>Montant brut HT</td><td class="num">{{ invoice.subtotal|floatformat:2 }} €</td></tr>
-  {% if invoice.discount_total %}<tr><td>Remises</td><td class="num">−{{ invoice.discount_total|floatformat:2 }} €</td></tr>{% endif %}
-  <tr><td>Taxes</td><td class="num">{{ invoice.tax_total|floatformat:2 }} €</td></tr>
-  <tr class="total"><td>Total TTC{% if invoice.kind == "CREDIT_NOTE" %} crédité{% endif %}</td><td class="num">{{ invoice.total|floatformat:2 }} €</td></tr>
-  {% if invoice.deducted_deposits %}<tr><td>Acomptes déjà facturés</td><td class="num">−{{ invoice.deducted_deposits|floatformat:2 }} €</td></tr>
-  <tr class="total"><td>Net à payer</td><td class="num">{{ due|floatformat:2 }} €</td></tr>{% endif %}
-</table>
-<div class="small" style="margin-top:18px;border-top:1px solid #e4e4e4;padding-top:8px">{{ invoice.legal_mentions|linebreaksbr }}</div>
-{% endblock %}
+
+<div class="summary">
+  <div class="vat-box">
+    <table>
+      <thead><tr><th>Taux de TVA</th><th class="num">Base HT</th><th class="num">TVA</th></tr></thead>
+      <tbody>{% for v in vat_breakdown %}<tr><td>{{ v.rate|floatformat:"-2" }} %</td><td class="num">{{ v.base|euros:"2" }}</td><td class="num">{{ v.tax|euros:"2" }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if not invoice.tax_total and tax_exemption_text %}<p class="vat-note">{{ tax_exemption_text }}</p>{% endif %}
+  </div>
+  <div class="totals">
+    <div class="row"><span class="label">Montant brut HT</span><span class="value">{{ invoice.subtotal|euros:"2" }}</span></div>
+    {% if invoice.discount_total %}<div class="row"><span class="label">Remises</span><span class="value">−{{ invoice.discount_total|euros:"2" }}</span></div>{% endif %}
+    <div class="row sub"><span class="label">Total HT</span><span class="value">{{ net_total|euros:"2" }}</span></div>
+    <div class="row"><span class="label">{% if invoice.tax_total %}TVA{% else %}TVA non applicable{% endif %}</span><span class="value">{{ invoice.tax_total|euros:"2" }}</span></div>
+    <div class="row grand"><span class="label">Total TTC{% if is_credit %} crédité{% endif %}</span><span class="value">{{ invoice.total|euros:"2" }}</span></div>
+    {% if invoice.deducted_deposits %}
+    <div class="row"><span class="label">Acomptes déjà facturés</span><span class="value">−{{ invoice.deducted_deposits|euros:"2" }}</span></div>
+    <div class="row due"><span class="label">Net à payer</span><span class="value">{{ due|euros:"2" }}</span></div>
+    {% endif %}
+    <div class="words"><div class="label-caps">Arrêté{% if is_credit %} l'avoir{% else %} la présente {{ doc_label|lower }}{% endif %} à la somme de</div><div class="value">{{ amount_words|capfirst }}</div></div>
+  </div>
+</div>
+
+{% if not is_credit %}
+<div class="payment">
+  <div class="box"><h3>Conditions de paiement</h3><p>{{ settings.payment_terms }}{% if invoice.due_date %}<br>Échéance : <strong>{{ invoice.due_date|date:"d/m/Y" }}</strong>{% endif %}</p></div>
+  {% if payment_methods %}<div class="box"><h3>Moyens de paiement acceptés</h3><p>{{ payment_methods|join:" · " }}</p></div>{% endif %}
+</div>
+{% endif %}
+
+{% if invoice.legal_mentions %}<div class="mentions">{{ invoice.legal_mentions|linebreaksbr }}</div>{% endif %}
+{% endwith %}
+</body>
+</html>

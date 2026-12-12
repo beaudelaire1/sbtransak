@@ -9,6 +9,7 @@
 </div>
 <p class="mt-2 text-sm text-muted">Client : <a class="font-semibold hover:text-gold" href="{% url 'backoffice:customer' customer.id %}">{{ customer.display_name }}</a> · {{ order.source_label }}{% if order.source_quote_number %} · devis <a class="hover:text-gold" href="{% url 'backoffice:quote' order.source_quote_id %}">{{ order.source_quote_number }}</a>{% endif %} · créée le {{ order.created_at|date:"d/m/Y" }} par {{ order.created_by }}{% if order.confirmed_at %} · confirmée le {{ order.confirmed_at|date:"d/m/Y H:i" }}{% endif %}</p>
 {% if order.cancel_reason %}<p class="mt-2 text-sm">Motif d'annulation : {{ order.cancel_reason }}</p>{% endif %}
+{% include "backoffice/sales/_order_track.html" %}
 <div class="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
   <div class="grid content-start gap-6">
     <section class="card">
@@ -18,19 +19,20 @@
     </section>
 
     {% if order.status == "CONFIRMED" and perms.sales.prepare_fulfillment %}
-    <section class="card">
-      <h2 class="mb-3 text-lg font-bold">Préparer une exécution ({{ order.fulfillment_method_label|lower }})</h2>
+    <section class="card" id="preparation">
+      <h2 class="text-lg font-bold">Préparation {% if order.fulfillment_method == "PICKUP" %}du retrait{% else %}de la livraison{% endif %}</h2>
+      <p class="mt-1 mb-3 text-sm text-muted">Choisissez les quantités à préparer. Une fois les articles rassemblés, prévenez le client depuis « Prochaine étape ».</p>
       <form method="post" action="{% url 'backoffice:order_action' order.id 'preparer' %}">{% csrf_token %}
         <div class="overflow-x-auto"><table class="data-table"><thead><tr><th scope="col">Article</th><th scope="col" class="text-right">Reste à planifier</th><th scope="col" class="text-right">Quantité</th></tr></thead>
         <tbody>{% for line in order.lines %}<tr><td>{{ line.description }}</td><td class="text-right">{{ line.remaining_to_plan }}</td><td class="text-right"><label class="sr-only" for="x-{{ line.id }}">Quantité</label><input class="form-control w-24 text-right" id="x-{{ line.id }}" name="x-{{ line.id }}" type="number" min="0" max="{{ line.remaining_to_plan }}" value="{{ line.remaining_to_plan }}"{% if not line.remaining_to_plan %} disabled{% endif %}></td></tr>{% endfor %}</tbody></table></div>
-        <button class="btn btn-sm mt-3" type="submit">Planifier l'exécution</button>
+        <button class="btn btn-sm mt-3" type="submit">Lancer la préparation</button>
       </form>
     </section>
     {% endif %}
 
     {% if fulfillments %}
     <section class="card">
-      <h2 class="mb-3 text-lg font-bold">Exécutions</h2>
+      <h2 class="mb-3 text-lg font-bold">Retraits et livraisons</h2>
       <ul class="grid gap-2 text-sm">{% for x in fulfillments %}<li><a class="font-semibold hover:text-gold" href="{% url 'backoffice:fulfillment' x.id %}">{{ x.number }}</a> · <span class="badge{% if x.status == 'HANDED_OVER' %} badge-ok{% elif x.status == 'READY' %} badge-gold{% endif %}">{{ x.status_label }}</span> · {% for d, s, q in x.lines %}{{ q }} × {{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if x.handed_over_at %} · remis le {{ x.handed_over_at|date:"d/m/Y" }} à {{ x.recipient_name }}{% endif %}</li>{% endfor %}</ul>
     </section>
     {% endif %}
@@ -52,7 +54,7 @@
       {% if order.status == "CONFIRMED" or order.status == "COMPLETED" %}
       <div class="mt-6 grid gap-6 lg:grid-cols-2">
         {% if perms.billing.record_payment and finance.balance > 0 %}
-        <form class="grid content-start gap-3" method="post" action="{% url 'backoffice:order_action' order.id 'reglement' %}">{% csrf_token %}
+        <form class="grid content-start gap-3" id="encaisser" method="post" action="{% url 'backoffice:order_action' order.id 'reglement' %}">{% csrf_token %}
           <h3 class="font-semibold">Encaisser un règlement</h3>
           {% if methods_enabled %}{% include "backoffice/components/fields.html" with form=payment_form %}
           <div><button class="btn btn-sm" type="submit">Enregistrer le règlement</button></div>
@@ -61,10 +63,10 @@
         {% if perms.billing.prepare_invoice %}
         <div class="grid content-start gap-5">
           {% if finance.invoiceable %}
-          <form class="grid gap-2" method="post" action="{% url 'backoffice:order_action' order.id 'facturer' %}">{% csrf_token %}
-            <h3 class="font-semibold">Facturer les quantités remises</h3>
+          <form class="grid gap-2" id="facturer" method="post" action="{% url 'backoffice:order_action' order.id 'facturer' %}">{% csrf_token %}
+            <h3 class="font-semibold">Facturer les articles remis</h3>
             {% for line in order.lines %}{% with avail=finance.invoiceable|get_item:line.id %}{% if avail %}<div class="flex items-center justify-between gap-3 text-sm"><label for="i-{{ line.id }}">{{ line.description }} <span class="text-muted">({{ avail }} au plus)</span></label><input class="form-control w-20 text-right" id="i-{{ line.id }}" name="i-{{ line.id }}" type="number" min="0" max="{{ avail }}" value="{{ avail }}"></div>{% endif %}{% endwith %}{% endfor %}
-            <div><button class="btn btn-ghost btn-sm" type="submit">Préparer la facture</button></div>
+            <div><button class="btn btn-ghost btn-sm" type="submit">Préparer la facture (brouillon)</button></div>
           </form>{% endif %}
           {% if order.status == "CONFIRMED" %}
           <form class="grid gap-2" method="post" action="{% url 'backoffice:order_action' order.id 'acompte' %}">{% csrf_token %}
@@ -83,11 +85,10 @@
   </div>
 
   <div class="grid content-start gap-6">
+    {% include "backoffice/sales/_next_step.html" %}
+    {% if order.status == "SUBMITTED" or order.status == "DRAFT" or order.status == "CONFIRMED" %}
     <section class="card grid gap-3">
-      <h2 class="text-lg font-bold">Actions</h2>
-      {% if order.status == "DRAFT" or order.status == "SUBMITTED" %}{% if perms.sales.confirm_order %}
-      <form method="post" action="{% url 'backoffice:order_action' order.id 'confirmer' %}">{% csrf_token %}<button class="btn btn-sm" type="submit"{% if not order.lines %} disabled{% endif %}>Confirmer : réserver les articles</button></form>
-      {% endif %}{% endif %}
+      <h2 class="text-lg font-bold">Autres actions</h2>
       {% if order.status == "SUBMITTED" %}
       <p class="text-xs text-muted">Commande en ligne du {{ order.submitted_at|date:"d/m/Y H:i" }}{% if cgv_label %}, {{ cgv_label }} acceptées{% endif %}. Les articles sont réservés jusqu'à l'échéance : au-delà, la confirmation les réalloue s'ils sont encore disponibles.</p>
       {% if perms.sales.confirm_order %}
@@ -102,6 +103,7 @@
         {% if order.status == "CONFIRMED" %}<p class="text-xs text-muted">Une commande réglée ou facturée exige d'abord le remboursement et les avoirs.</p>{% endif %}
       </form>{% endif %}{% endif %}
     </section>
+    {% endif %}
     {% if order.status == "DRAFT" and perms.sales.create_order %}
     <form class="card grid gap-3" method="post" action="{% url 'backoffice:order_action' order.id 'notes' %}">{% csrf_token %}
       <h2 class="text-lg font-bold">Remarques</h2>

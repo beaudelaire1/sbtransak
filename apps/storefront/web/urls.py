@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.storefront.web import cart, catalogue, pages, payment, public
+from apps.storefront.web import cart, catalogue, einvoicing_webhooks, pages, payment, public
 
 app_name = "storefront"
 urlpatterns = [
@@ -28,6 +28,7 @@ urlpatterns = [
     path("paiement/<str:token>/merci/", payment.pay_return, {"outcome": "success"}, name="payment_success"),
     path("paiement/<str:token>/annule/", payment.pay_return, {"outcome": "cancel"}, name="payment_cancel"),
     path("webhooks/stripe/", payment.stripe_webhook, name="stripe_webhook"),
+    path("webhooks/facturation/<slug:provider>/", einvoicing_webhooks.pdp_webhook, name="einvoicing_webhook"),
     path("sitemap.xml", pages.sitemap, name="sitemap"),
     path("robots.txt", pages.robots, name="robots"),
 ]

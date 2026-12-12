@@ -62,7 +62,8 @@ def _static_only_fetcher():
     return StaticOnlyFetcher(allowed_protocols=("file", "data"), allow_redirects=False)
 
 
-def render_pdf(template: str, context: dict) -> RenderedPdf:
+def render_pdf(template: str, context: dict, *, pdf_variant: str | None = None) -> RenderedPdf:
+    """PDF du gabarit. `pdf_variant` (ex. "pdf/a-3b") : variante normalisée produite par WeasyPrint."""
     try:
         from weasyprint import HTML
     except (ImportError, OSError) as exc:  # bibliothèque ou dépendances système absentes
@@ -70,5 +71,5 @@ def render_pdf(template: str, context: dict) -> RenderedPdf:
     html = render_to_string(template, context)
     content = HTML(
         string=html, base_url=str(settings.BASE_DIR / "static"), url_fetcher=_static_only_fetcher()
-    ).write_pdf()
+    ).write_pdf(pdf_variant=pdf_variant)
     return RenderedPdf(content=content, sha256=hashlib.sha256(content).hexdigest())

@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.template import loader
+from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods
 
 from apps.core import ratelimit
@@ -13,6 +14,55 @@ from apps.storefront.forms import CONSENT_TEXT, ContactForm
 
 CONTACT_LIMIT = 5
 CONTACT_WINDOW = 10 * 60
+CAROUSEL_SIZE = 10
+
+# Marques mises en avant sur l'accueil : chaque carte ouvre le catalogue filtré sur la marque.
+HOME_BRANDS = [
+    {
+        "name": "Mercedes-Benz",
+        "city": "Stuttgart",
+        "pitch": "Élégance, confort et technologie, de la compacte au SUV.",
+        "image": "https://images.unsplash.com/photo-1758788047072-db1936ca3722?auto=format&fit=crop&w=1100&q=75",
+        "alt": "Mercedes-AMG GT noire garée sur un parking en béton",
+        "span": "md:col-span-7 md:min-h-[520px]",
+    },
+    {
+        "name": "Audi",
+        "city": "Ingolstadt",
+        "pitch": "Le design net et la transmission quattro.",
+        "image": "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=1100&q=75",
+        "alt": "Audi RS 6 Avant noire vue de face",
+        "span": "md:col-span-5 md:min-h-[520px]",
+    },
+    {
+        "name": "BMW",
+        "city": "Munich",
+        "pitch": "Le plaisir de conduire, version sportive ou familiale.",
+        "image": "https://images.unsplash.com/photo-1682242288217-2c188bd79f0a?auto=format&fit=crop&w=1100&q=75",
+        "alt": "BMW coupé noire roulant sur une route",
+        "span": "md:col-span-5",
+    },
+    {
+        "name": "Renault",
+        "city": "Boulogne-Billancourt",
+        "pitch": "Les finitions hautes de la gamme, au meilleur du savoir-faire français.",
+        "image": "https://images.unsplash.com/photo-1666335009171-3ddc17937d6d?auto=format&fit=crop&w=1100&q=75",
+        "alt": "Renault noire garée devant un bâtiment orange",
+        "span": "md:col-span-7",
+    },
+]
+
+
+def home_brands() -> list[dict]:
+    """Cartes de marque : lien vers le catalogue filtré et nombre de véhicules en ligne."""
+    from apps.vehicles import api as vehicles
+
+    counts = vehicles.public_counts_by_make()
+    brands = []
+    for brand in HOME_BRANDS:
+        slug = slugify(brand["name"])
+        brands.append({**brand, "slug": slug, "count": counts.get(slug, 0)})
+    return brands
 
 
 def home(request: HttpRequest) -> HttpResponse:
@@ -21,7 +71,8 @@ def home(request: HttpRequest) -> HttpResponse:
     from apps.storefront import catalogue
 
     context = {
-        "featured": catalogue.featured_vehicles(6),
+        "featured": catalogue.featured_vehicles(CAROUSEL_SIZE),
+        "brands": home_brands(),
         "popular_parts": catalogue.popular_parts(8),
         "has_promotions": any(catalogue.promoted(1)),
         "hero_banners": content.live_banners("HOME_HERO"),

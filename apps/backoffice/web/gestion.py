@@ -13,6 +13,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.backoffice.forms import (
@@ -21,6 +22,7 @@ from apps.backoffice.forms import (
     GateDecisionForm,
     StaffInviteForm,
     StaffRolesForm,
+    TaxRatesForm,
 )
 from apps.billing import api as billing
 from apps.content import api as content
@@ -106,17 +108,44 @@ def _can_open_settings(user) -> bool:
 def settings_page(request: HttpRequest) -> HttpResponse:
     if not _can_open_settings(request.user):
         raise PermissionDenied
+    return render(request, "backoffice/settings.html", _settings_context(request))
+
+
+def _settings_context(request: HttpRequest, *, tax_form: TaxRatesForm | None = None) -> dict:
     version, values = core.business_settings_values()
-    return render(
-        request,
-        "backoffice/settings.html",
-        {
-            "gates": core.list_gates(),
-            "settings_form": BusinessSettingsForm(initial={**values, "version": version}),
-            "can_manage_settings": request.user.has_perm("core.manage_settings"),
-            "can_decide": request.user.has_perm("core.decide_gate"),
-        },
-    )
+    tax = core.tax_rates()
+    return {
+        "gates": core.list_gates(),
+        "settings_form": BusinessSettingsForm(initial={**values, "version": version}),
+        "can_manage_settings": request.user.has_perm("core.manage_settings"),
+        "can_decide": request.user.has_perm("core.decide_gate"),
+        "tax": tax,
+        "tax_exemption_text": values["tax_exemption_text"],
+        "tax_form": tax_form
+        or TaxRatesForm(initial={"standard": tax.standard, "reduced": tax.reduced, "version": tax.version}),
+    }
+
+
+@require_POST
+@permission_required("core.manage_settings", raise_exception=True)
+def settings_tax(request: HttpRequest) -> HttpResponse:
+    """Taux de TVA (D-11) : enregistrés dans les paramètres du verrou, avant comme après la décision."""
+    form = TaxRatesForm(request.POST)
+    if form.is_valid():
+        try:
+            core.update_tax_rates(
+                UseCaseContext.from_request(request),
+                expected_version=form.cleaned_data["version"],
+                standard=form.cleaned_data["standard"],
+                reduced=form.cleaned_data["reduced"],
+            )
+        except BusinessRuleViolation as exc:
+            field = {"STANDARD": "standard", "REDUCED": "reduced"}.get(exc.field or "")
+            form.add_error(field, exc.message)
+        else:
+            messages.success(request, "Taux de TVA enregistrés. Ils s'appliquent aux prochains chiffrages.")
+            return redirect(f"{reverse('backoffice:settings')}#tva")
+    return render(request, "backoffice/settings.html", _settings_context(request, tax_form=form), status=422)
 
 
 @require_POST

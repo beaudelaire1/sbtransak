@@ -72,11 +72,11 @@ def test_indicators_reconcile_with_invoices_and_payments(boss, world):
     """Critère du lot 5 : CA commandé, facturé, encaissé et marge rapprochés des pièces comptables."""
     part = world["part"]
     order = confirmed_order(boss, world["customer"], [(part.product_id, 2)])
-    deliver_all(boss, order.id)
-    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.id).pk)
     pay = billing.record_payment(
         boss, order_id=order.id, amount=Decimal("100"), method="CARD", idempotency_key="p1"
     )
+    deliver_all(boss, order.id)  # remise après paiement complet
+    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.id).pk)
     billing.refund_payment(
         boss, payment_id=pay.pk, amount=Decimal("30"), method="CARD", reason="Geste", idempotency_key="r1"
     )

@@ -55,11 +55,19 @@ def test_counter_sale_through_the_screens(client, boss_user, data):
     assert page.status_code == 200 and "Encaisser un règlement" in page.content.decode()
     line = sales.order(order.id).lines[0]
 
-    # Exécution, remise, facture, émission, règlement.
+    # Préparation, règlement, remise, facture, émission : le parcours reste sur la page de la commande.
     r = client.post(reverse("backoffice:order_action", args=[order.id, "preparer"]), {f"x-{line.id}": 2})
     fulfillment = sales.fulfillments(order_id=order.id)[0]
-    assert r["Location"] == reverse("backoffice:fulfillment", args=[fulfillment.id])
+    assert r["Location"] == reverse("backoffice:order", args=[order.id])
     client.post(reverse("backoffice:fulfillment_action", args=[fulfillment.id, "prete"]))
+    client.post(
+        reverse("backoffice:order_action", args=[order.id, "reglement"]),
+        {"amount": "100.00", "method": "CARD", "reference": "", "idempotency_key": "screen-1"},
+    )
+    client.post(
+        reverse("backoffice:order_action", args=[order.id, "reglement"]),
+        {"amount": "100.00", "method": "CARD", "reference": "", "idempotency_key": "screen-1"},
+    )  # double clic
     client.post(
         reverse("backoffice:fulfillment_action", args=[fulfillment.id, "remettre"]),
         {"recipient_name": "Léa Martin"},
@@ -70,14 +78,7 @@ def test_counter_sale_through_the_screens(client, boss_user, data):
     client.post(reverse("backoffice:invoice_action", args=[invoice.pk, "emettre"]))
     invoice.refresh_from_db()
     assert invoice.status == "ISSUED" and invoice.number.startswith("FA-")
-    client.post(
-        reverse("backoffice:order_action", args=[order.id, "reglement"]),
-        {"amount": "100.00", "method": "CARD", "reference": "", "idempotency_key": "screen-1"},
-    )
-    client.post(
-        reverse("backoffice:order_action", args=[order.id, "reglement"]),
-        {"amount": "100.00", "method": "CARD", "reference": "", "idempotency_key": "screen-1"},
-    )  # double clic
+    assert billing.invoice(invoice.pk).outstanding == 0
     assert Payment.objects.count() == 1
     assert sales.order(order.id).status == "COMPLETED"
 
@@ -104,6 +105,31 @@ def test_counter_sale_through_the_screens(client, boss_user, data):
         {"start": invoice.issue_date.isoformat(), "end": invoice.issue_date.isoformat(), "journal": "ventes"},
     )
     assert csv["Content-Type"].startswith("text/csv") and invoice.number in csv.content.decode("utf-8-sig")
+
+
+def test_ready_unpaid_order_asks_to_collect_payment_before_hand_over(client, boss_user, data):
+    """BR-14 étendue : la prochaine étape d'une commande prête et non soldée est l'encaissement."""
+    boss = data["boss"]
+    order = sales.create_order(boss, customer_id=data["customer"].pk)
+    sales.set_order_line(boss, order_id=order.pk, product_id=data["part"].product_id, quantity=1)
+    sales.confirm_order(boss, order_id=order.pk)
+    line = sales.order(order.pk).lines[0]
+    f = sales.plan_fulfillment(boss, order_id=order.pk, quantities={line.id: 1})
+    sales.mark_ready(boss, fulfillment_id=f.pk)
+    client.force_login(boss_user)
+    page = client.get(reverse("backoffice:order", args=[order.pk])).content.decode()
+    assert "Encaisser avant la remise" in page and "Il reste 50,00\u00a0€ à encaisser" in page
+    assert "Remettre sans paiement complet (dérogation)" in page  # direction : dérogation possible
+    assert "Confirmer le retrait par le client" not in page
+    detail = client.get(reverse("backoffice:fulfillment", args=[f.pk])).content.decode()
+    assert "Commande non soldée : reste 50,00\u00a0€" in detail
+
+    billing.record_payment(
+        boss, order_id=order.pk, amount=Decimal("50"), method="CARD", idempotency_key="before-hand-over"
+    )
+    page = client.get(reverse("backoffice:order", args=[order.pk])).content.decode()
+    assert "Encaisser avant la remise" not in page and "Dérogation" not in page
+    assert "Confirmer le retrait par le client" in page or "Confirmer la livraison" in page
 
 
 def test_customer_creation_and_identity_from_screens(client, boss_user, data):
@@ -158,6 +184,7 @@ def test_payment_link_shown_when_online_payment_is_on(client, boss_user, data, s
     from apps.core import api as core
 
     settings.STRIPE_SECRET_KEY, settings.STRIPE_WEBHOOK_SECRET = "sk_test", "whsec"
+    settings.STRIPE_PUBLISHABLE_KEY = "pk_test"  # les trois clés sont exigées
     gate = core.get_gate("D-04")
     core.decide_gate(data["boss"], code="D-04", decision="Stripe", expected_version=gate.version)
     customer = person(data["boss"], last_name="Lien")
@@ -167,5 +194,6 @@ def test_payment_link_shown_when_online_payment_is_on(client, boss_user, data, s
     client.force_login(boss_user)
     page = client.get(reverse("backoffice:order", args=[order.pk])).content.decode()
     assert "/paiement/" in page
-    deliver_all(data["boss"], order.pk)
+    # Remise sur dérogation de la direction : le reste dû est payable en ligne.
+    deliver_all(data["boss"], order.pk, override_reason="Paiement en ligne attendu")
     assert billing.order_finance(order.pk).balance == Decimal("50.00")

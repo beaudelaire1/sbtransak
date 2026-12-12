@@ -1,0 +1,37 @@
+{% comment %}
+Carrousel de véhicules (accueil). Sans JavaScript : bande défilable au doigt ou à la molette.
+Avec JavaScript : flèches, défilement automatique toutes les 5 s, interrompu au survol, au focus, et
+désactivé si l'utilisateur a demandé moins d'animations ; bouton pause (WCAG 2.2.2).
+{% endcomment %}
+<div class="carousel" x-data="carousel" @mouseenter="hold" @mouseleave="release" @focusin="hold" @focusout="release" role="region" aria-roledescription="carrousel" aria-label="Véhicules en vitrine">
+  <ul class="carousel-track" x-ref="track" tabindex="0" aria-label="Faites défiler les véhicules">
+    {% for tile in tiles %}{% with card=tile.card %}
+    <li class="carousel-slide" aria-roledescription="diapositive" aria-label="{{ forloop.counter }} sur {{ tiles|length }}">
+      <article class="tile h-full">
+        <a class="tile-media" href="{% url 'storefront:vehicle_detail' card.slug %}" tabindex="-1" aria-hidden="true">
+          {% include "storefront/components/picture.html" with image=card.image alt=card.title %}
+          <span class="tile-badges">{% include "storefront/components/status.html" with status=tile.status %}{% if card.discount %}<span class="pill pill-gold">Promotion</span>{% endif %}</span>
+        </a>
+        <div class="tile-body">
+          <p class="text-xs font-bold tracking-[0.18em] text-gold uppercase">{{ card.make_name }} · {{ card.condition_label }}</p>
+          <h3 class="tile-title"><a href="{% url 'storefront:vehicle_detail' card.slug %}">{{ card.title }}</a></h3>
+          <ul class="tile-specs" aria-label="Caractéristiques">
+            {% if card.year %}<li>{{ card.year }}</li>{% endif %}
+            {% if card.mileage_km is not None %}<li>{{ card.mileage_km|number }} km</li>{% endif %}
+            {% if card.fuel_label %}<li>{{ card.fuel_label }}</li>{% endif %}
+          </ul>
+          <div class="mt-auto flex flex-wrap items-end justify-between gap-3 pt-2">
+            {% include "storefront/components/price.html" %}
+            <a class="btn btn-ghost btn-sm carousel-more" href="{% url 'storefront:vehicle_detail' card.slug %}" aria-label="Voir plus : {{ card.title }}">Voir plus <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </article>
+    </li>
+    {% endwith %}{% endfor %}
+  </ul>
+  <div class="carousel-controls" x-cloak>
+    <button class="carousel-btn" type="button" @click="prev" aria-label="Véhicules précédents"><span aria-hidden="true">←</span></button>
+    <button class="carousel-btn" type="button" @click="toggle" :aria-label="toggleLabel" :aria-pressed="pausedAttr"><span aria-hidden="true" x-text="toggleIcon">❚❚</span></button>
+    <button class="carousel-btn" type="button" @click="next" aria-label="Véhicules suivants"><span aria-hidden="true">→</span></button>
+  </div>
+</div>

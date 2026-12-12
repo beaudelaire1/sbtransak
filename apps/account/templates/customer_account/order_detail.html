@@ -4,9 +4,11 @@
 <p class="kicker"><a class="hover:text-gold" href="{% url 'account:orders' %}">Mes commandes</a></p>
 <div class="flex flex-wrap items-end justify-between gap-4">
   <h1 class="display text-[clamp(2.2rem,4.5vw,3.6rem)]">Commande {{ order.number }}</h1>
-  <span class="badge{% if order.status == 'COMPLETED' %} badge-ok{% else %} badge-gold{% endif %}">{{ order.status_label }}</span>
+  {% include "customer_account/_status_badge.html" with p=progress %}
 </div>
 <p class="mt-2 text-sm text-muted">Passée le {{ order.created_at|date:"d/m/Y à H:i" }} · {{ order.source_label }} · {{ order.fulfillment_method_label }}</p>
+{% include "customer_account/_order_track.html" %}
+{% if order.status == "CONFIRMED" and progress.stage == "ready" %}<p class="card mt-6 !p-5 text-sm">{% if order.fulfillment_method == "PICKUP" %}Votre commande est prête : vous pouvez la retirer à l'agence, muni d'une pièce d'identité.{% else %}Votre commande est prête : un conseiller vous contacte pour convenir de la livraison.{% endif %}</p>{% endif %}
 {% if order.status == "SUBMITTED" %}<p class="card mt-6 !p-5 text-sm">Votre commande est en attente de confirmation par un conseiller. Les articles vous sont réservés en attendant.</p>{% endif %}
 {% if order.cancel_reason and order.status == "CANCELLED" or order.cancel_reason and order.status == "REJECTED" %}<p class="card mt-6 !p-5 text-sm">Motif : {{ order.cancel_reason }}</p>{% endif %}
 
@@ -67,8 +69,4 @@
   {% elif withdrawal_note %}<p class="text-xs text-muted">{{ withdrawal_note }}</p>{% endif %}
 </div>
 
-{% if history %}
-<h2 class="display mt-12 mb-4 text-2xl">Suivi</h2>
-<ol class="grid gap-2 text-sm">{% for h in history %}<li class="flex flex-wrap gap-3 border-b border-line pb-2"><span class="text-muted">{{ h.at|date:"d/m/Y H:i" }}</span><span>{{ h.to_status }}</span></li>{% endfor %}</ol>
-{% endif %}
 {% endblock %}

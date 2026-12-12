@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from django.urls import reverse
 
@@ -109,3 +111,27 @@ def test_audit_log_permission(client, commercial, direction):
     assert client.get(reverse("backoffice:audit")).status_code == 403
     client.force_login(direction)
     assert client.get(reverse("backoffice:audit")).status_code == 200
+
+
+def test_tax_rates_screen_saves_audits_and_guards(client, direction, commercial):
+    from apps.core import api as core
+
+    url = reverse("backoffice:settings_tax")
+    client.force_login(commercial)
+    assert client.post(url, {"standard": "8.5", "reduced": "2.1", "version": 1}).status_code == 403
+    assert DecisionGate.objects.get(code="D-11").parameters == {}
+
+    client.force_login(direction)
+    page = client.get(reverse("backoffice:settings"))
+    assert "Enregistrer les taux" in page.content.decode() and "art. 294 du CGI" in page.content.decode()
+    version = core.tax_rates().version
+    response = client.post(url, {"standard": "8.5", "reduced": "2.1", "version": version})
+    assert response.status_code == 302
+    assert core.tax_parameters()["rates"] == {"STANDARD": "8.50", "REDUCED": "2.10", "EXEMPT": "0"}
+    assert AuditEntry.objects.filter(action="decision_gate.tax_rates", actor=direction).exists()
+
+    stale = client.post(url, {"standard": "5", "reduced": "0", "version": version})
+    assert stale.status_code == 422 and "modifiée par quelqu" in stale.content.decode()
+    out_of_range = client.post(url, {"standard": "120", "reduced": "0", "version": core.tax_rates().version})
+    assert out_of_range.status_code == 422
+    assert core.tax_rates().standard == Decimal("8.50")

@@ -49,8 +49,36 @@ layers = [
     "apps.autodata",
     "apps.parties | apps.content",
     "apps.identity",
+    "apps.einvoicing",
     "apps.core",
 ]
 # Les tests composent des scénarios complets (un véhicule prêt, puis du stock) : ils ne sont pas du
 # code de production et peuvent traverser les couches. Le code applicatif reste contrôlé.
+ignore_imports = ["apps.*.tests.** -> apps.**"]
+
+[[tool.importlinter.contracts]]
+name = "einvoicing ne dépend que de core (facture électronique, DECISIONS.md 2026-12-12)"
+type = "forbidden"
+source_modules = ["apps.einvoicing"]
+forbidden_modules = [
+    "apps.identity", "apps.parties", "apps.content", "apps.autodata", "apps.catalog", "apps.vehicles",
+    "apps.parts", "apps.inventory", "apps.procurement", "apps.registry", "apps.crm", "apps.sales",
+    "apps.billing", "apps.notifications", "apps.reporting", "apps.storefront", "apps.account",
+    "apps.backoffice",
+]
+ignore_imports = ["apps.einvoicing.tests.** -> apps.**"]
+
+[[tool.importlinter.contracts]]
+name = "Les autres modules n'utilisent einvoicing que par sa façade api.py"
+type = "forbidden"
+source_modules = [
+    "apps.billing", "apps.notifications", "apps.reporting", "apps.storefront", "apps.account",
+    "apps.backoffice",
+]
+forbidden_modules = [
+    "apps.einvoicing.builders", "apps.einvoicing.conformity", "apps.einvoicing.domain",
+    "apps.einvoicing.models", "apps.einvoicing.pdp", "apps.einvoicing.services", "apps.einvoicing.settings",
+    "apps.einvoicing.tasks", "apps.einvoicing.webhooks",
+]
+allow_indirect_imports = true  # la façade elle-même s'appuie sur ces paquets
 ignore_imports = ["apps.*.tests.** -> apps.**"]

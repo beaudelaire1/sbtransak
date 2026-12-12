@@ -130,7 +130,9 @@ class AcceptanceForm(_Styled):
 class HandOverForm(_Styled):
     recipient_name = forms.CharField(label="Remis à (nom de la personne)", max_length=160)
     override_reason = forms.CharField(
-        label="Dérogation : motif (véhicule non soldé, direction)", max_length=300, required=False
+        label="Dérogation de la direction : motif de remise sans paiement complet",
+        max_length=300,
+        required=False,
     )
 
 

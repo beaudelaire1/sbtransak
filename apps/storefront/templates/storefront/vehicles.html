@@ -4,7 +4,7 @@
 {% block content %}
 <section class="wrap page-head">
   <p class="kicker">Catalogue</p>
-  <h1 class="display text-[clamp(2.6rem,6vw,4.6rem)]">Nos véhicules</h1>
+  <h1 class="display text-[clamp(2.6rem,6vw,4.6rem)]">{% if make %}{{ make.name }}{% else %}Nos véhicules{% endif %}</h1>
   <p class="mt-4 max-w-2xl text-muted">Prix et disponibilités à jour. Le statut de chaque véhicule (disponible, réservé, vendu) est calculé en temps réel.</p>
 </section>
 <section class="wrap pb-24">
@@ -63,8 +63,10 @@
       {% include "storefront/components/pagination.html" %}
       {% else %}
       <div class="card text-center">
-        <p class="display text-2xl">Aucun véhicule ne correspond.</p>
-        <p class="mt-2 text-muted">Élargissez vos critères, ou décrivez-nous le véhicule recherché : nous pouvons le faire venir de France.</p>
+        {% if make %}<p class="display text-2xl">Aucune {{ make.name }} en ligne pour le moment.</p>
+        <p class="mt-2 text-muted">Dites-nous le modèle que vous voulez : nous cherchons votre {{ make.name }} en France et l'acheminons jusqu'en Guyane.</p>
+        {% else %}<p class="display text-2xl">Aucun véhicule ne correspond.</p>
+        <p class="mt-2 text-muted">Élargissez vos critères, ou décrivez-nous le véhicule recherché : nous pouvons le faire venir de France.</p>{% endif %}
         <a class="btn mt-6" href="{% url 'storefront:contact' %}?sujet=vehicule">Présenter ma recherche <span aria-hidden="true">↗</span></a>
       </div>
       {% endif %}

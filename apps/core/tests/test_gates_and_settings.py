@@ -13,7 +13,8 @@ def test_21_gates_are_seeded_pending():
     gates = core.list_gates()
     assert [g.code for g in gates] == [f"D-{i:02d}" for i in range(1, 22)]
     assert {g.status for g in gates} == {"PENDING"}
-    assert core.pending_gate_count() == 21
+    # D-11 et D-12 sont réglées dans les paramètres : elles ne comptent pas parmi les décisions attendues.
+    assert core.pending_gate_count() == 19
 
 
 def test_feature_is_blocked_until_gate_is_decided(ctx_for, direction):

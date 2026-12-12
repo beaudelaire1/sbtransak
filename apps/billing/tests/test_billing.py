@@ -17,7 +17,8 @@ from apps.billing.tests.fixtures import (
     stocked_part,
     stocked_vehicle,
 )
-from apps.core.errors import BusinessRuleViolation, GateNotDecided
+from apps.core import api as core_api
+from apps.core.errors import BusinessRuleViolation
 from apps.inventory import api as inventory
 from apps.parties import api as parties
 from apps.sales import api as sales
@@ -60,10 +61,10 @@ def test_mixed_order_end_to_end(boss, world):
     )
     assert billing.invoice(deposit.pk).outstanding == 0
 
-    # Véhicule non soldé : remise refusée (SAL-14).
+    # Commande non soldée : remise refusée (SAL-14, BR-14 étendue à toute commande).
     with pytest.raises(BusinessRuleViolation) as exc:
-        deliver_all(boss, order.id)
-    assert exc.value.code == "vehicle_unpaid"
+        deliver_all(boss, order.id, pay=False)
+    assert exc.value.code == "order_unpaid"
 
     billing.record_payment(
         boss, order_id=order.id, amount=Decimal("24000"), method="TRANSFER", idempotency_key="k-balance"
@@ -85,6 +86,56 @@ def test_mixed_order_end_to_end(boss, world):
     # Coût figé à la remise et marge (§9.3).
     costs = {x.kind: x.unit_cost for x in done.lines}
     assert costs["VEHICLE"] == Decimal("21000") and costs["PART"] == Decimal("20.0000")
+
+
+def _ready_parts_order(boss, world):
+    order = confirmed_order(boss, world["customer"], [(world["part"].product_id, 2)])
+    f = sales.plan_fulfillment(boss, order_id=order.id, quantities={order.lines[0].id: 2})
+    sales.mark_ready(boss, fulfillment_id=f.pk)
+    return order, f
+
+
+def test_unpaid_parts_order_is_not_handed_over(boss, world):
+    """BR-14 étendue (DECISIONS.md, 2026-12-11) : des pièces non soldées ne sont pas remises."""
+    order, f = _ready_parts_order(boss, world)
+    billing.record_payment(
+        boss, order_id=order.id, amount=Decimal("60"), method="TRANSFER", idempotency_key="part-1"
+    )
+    with pytest.raises(BusinessRuleViolation) as exc:
+        sales.hand_over(boss, fulfillment_id=f.pk, recipient_name="Léa Martin")
+    assert exc.value.code == "order_unpaid" and "40" in exc.value.message
+    assert sales.fulfillment(f.pk).status == "READY"
+    billing.record_payment(
+        boss, order_id=order.id, amount=Decimal("40"), method="TRANSFER", idempotency_key="part-2"
+    )
+    sales.hand_over(boss, fulfillment_id=f.pk, recipient_name="Léa Martin")
+    assert sales.fulfillment(f.pk).status == "HANDED_OVER" and not sales.fulfillment(f.pk).override_reason
+
+
+def test_direction_override_hands_over_unpaid_order_and_is_audited(boss, world):
+    from apps.core.models import AuditEntry
+
+    order, f = _ready_parts_order(boss, world)
+    sales.hand_over(
+        boss,
+        fulfillment_id=f.pk,
+        recipient_name="Léa Martin",
+        override_reason="Client professionnel, virement J+2",
+    )
+    done = sales.fulfillment(f.pk)
+    assert done.status == "HANDED_OVER" and done.override_reason == "Client professionnel, virement J+2"
+    entry = AuditEntry.objects.get(
+        entity_id=str(f.pk), changes__override="Client professionnel, virement J+2"
+    )
+    assert entry.changes["balance"] == "100.00"
+
+
+def test_override_without_permission_is_refused(boss, world, ctx_for):
+    order, f = _ready_parts_order(boss, world)
+    preparer = ctx_for(make_staff("prep@example.test", "PREPARATEUR"))
+    with pytest.raises(PermissionDenied):
+        sales.hand_over(preparer, fulfillment_id=f.pk, recipient_name="Léa Martin", override_reason="Urgent")
+    assert sales.fulfillment(f.pk).status == "READY"
 
 
 def test_issued_invoice_is_immutable_in_database(boss, world):
@@ -114,23 +165,35 @@ def test_partial_invoices_sum_exactly_to_the_order(boss, world):
     assert [n.rsplit("-", 1)[1] for n in numbers] == ["00001", "00002", "00003"]
 
 
-def test_issue_blocked_until_gates_and_prefixes(boss, world, settings):
+def test_issue_needs_only_invoice_data_not_gates(boss, world):
+    """D-11 et D-12 en attente : l'émission passe dès que préfixes et identité du vendeur sont saisis."""
+    from django.core.cache import cache
+
     from apps.core.models import BusinessSettings
 
+    assert not core_api.is_gate_decided("D-11") and not core_api.is_gate_decided("D-12")
+    assert billing.issuance_problems() == []
     order = confirmed_order(boss, world["customer"], [(world["part"].product_id, 1)])
     deliver_all(boss, order.id)
     draft = billing.prepare_invoice(boss, order_id=order.id)
-    BusinessSettings.objects.update(invoice_prefix="")
-    from django.core.cache import cache
 
+    BusinessSettings.objects.update(siret="")
     cache.clear()
     with pytest.raises(BusinessRuleViolation) as exc:
         billing.issue_invoice(boss, invoice_id=draft.pk)
-    assert "Préfixes" in exc.value.message
-    core_api = __import__("apps.core.api", fromlist=["reopen_gate"])
-    core_api.reopen_gate(boss, code="D-12", reason="Révision")
-    with pytest.raises(GateNotDecided):
+    assert exc.value.message == "Renseignez le SIRET dans Paramètres › Entreprise."
+    assert Invoice.objects.get(pk=draft.pk).number is None
+
+    BusinessSettings.objects.update(siret="12345678901234", invoice_prefix="")
+    cache.clear()
+    with pytest.raises(BusinessRuleViolation) as exc:
         billing.issue_invoice(boss, invoice_id=draft.pk)
+    assert "préfixe des factures" in exc.value.message
+
+    BusinessSettings.objects.update(invoice_prefix="FAC")
+    cache.clear()
+    issued = billing.issue_invoice(boss, invoice_id=draft.pk)
+    assert issued.number.startswith("FAC-") and issued.number.endswith("-00001")
 
 
 def test_credit_note_is_capped_and_return_drafts_it(boss, world):
@@ -190,12 +253,12 @@ def test_payments_partial_multiple_overpayment_and_idempotency(boss, world):
 
 def test_reversal_and_refund_caps(boss, world):
     order = confirmed_order(boss, world["customer"], [(world["part"].product_id, 2)])
-    deliver_all(boss, order.id)
-    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.id).pk)
     pay = billing.record_payment(
         boss, order_id=order.id, amount=Decimal("100"), method="CARD", idempotency_key="p"
     )
-    assert billing.invoice(invoice.pk).outstanding == 0
+    deliver_all(boss, order.id)  # remise après paiement complet
+    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.id).pk)
+    assert billing.invoice(invoice.pk).outstanding == 0  # règlement affecté à l'émission (BIL-07)
 
     reversal = billing.reverse_payment(boss, payment_id=pay.pk, reason="Erreur de saisie")
     assert reversal.amount == Decimal("-100.00")
@@ -297,11 +360,11 @@ def test_issue_permission_by_role(boss, world, ctx_for, role, allowed):
 
 def test_accounting_journals(boss, world):
     order = confirmed_order(boss, world["customer"], [(world["part"].product_id, 2)])
-    deliver_all(boss, order.id)
-    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.id).pk)
     pay = billing.record_payment(
         boss, order_id=order.id, amount=Decimal("100"), method="CARD", idempotency_key="j"
     )
+    deliver_all(boss, order.id)  # remise après paiement complet
+    invoice = billing.issue_invoice(boss, invoice_id=billing.prepare_invoice(boss, order_id=order.id).pk)
     billing.refund_payment(
         boss, payment_id=pay.pk, amount=Decimal("10"), method="CARD", reason="Geste", idempotency_key="j2"
     )

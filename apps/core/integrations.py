@@ -51,8 +51,10 @@ class UnconfiguredEmailSender:
 
 @dataclass(frozen=True, slots=True)
 class CheckoutSession:
+    """Session de paiement intégrée : le `client_secret` initialise le formulaire de carte dans notre page."""
+
     session_id: str
-    url: str
+    client_secret: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +75,7 @@ class PaymentGateway(Protocol):
     configured: bool
 
     def create_checkout(
-        self, *, reference: str, label: str, amount_cents: int, email: str, success_url: str, cancel_url: str,
+        self, *, reference: str, label: str, amount_cents: int, email: str, return_url: str,
         idempotency_key: str,
     ) -> CheckoutSession: ...  # fmt: skip
 
@@ -100,13 +102,17 @@ class InvalidSignature(Exception):
 
 
 class StripeGateway:
-    """Stripe Checkout (API HTTP, sans SDK). Montants en centimes d'euro.
+    """Stripe Checkout en mode intégré (`ui_mode=elements`, API HTTP sans SDK). Montants en centimes d'euro.
+
+    Le formulaire de carte (Payment Element) s'affiche dans notre page de paiement, à la charte du site ;
+    les données de carte vont directement du navigateur à Stripe, jamais à notre serveur.
 
     Le règlement n'est jamais créé au retour du navigateur : seul le webhook signé fait foi (BR-43).
     """
 
     configured = True
     API = "https://api.stripe.com/v1"
+    API_VERSION = "2026-11-18.endive"  # version figée ; Stripe.js chargé depuis js.stripe.com/endive/
     TOLERANCE_SECONDS = 300
 
     def __init__(self, secret_key: str, webhook_secret: str) -> None:
@@ -114,16 +120,15 @@ class StripeGateway:
         self._webhook_secret = webhook_secret
 
     def create_checkout(
-        self, *, reference: str, label: str, amount_cents: int, email: str, success_url: str, cancel_url: str,
+        self, *, reference: str, label: str, amount_cents: int, email: str, return_url: str,
         idempotency_key: str,
     ) -> CheckoutSession:  # fmt: skip
         import requests
 
         data = {
             "mode": "payment",
-            "locale": "fr",
-            "success_url": success_url,
-            "cancel_url": cancel_url,
+            "ui_mode": "elements",
+            "return_url": return_url,
             "client_reference_id": reference,
             "metadata[reference]": reference,
             "payment_intent_data[metadata][reference]": reference,
@@ -139,7 +144,7 @@ class StripeGateway:
             f"{self.API}/checkout/sessions",
             data=data,
             auth=(self._key, ""),
-            headers={"Idempotency-Key": idempotency_key},
+            headers={"Idempotency-Key": idempotency_key, "Stripe-Version": self.API_VERSION},
             timeout=15,
         )
         if response.status_code >= 400:
@@ -147,7 +152,7 @@ class StripeGateway:
                 f"Stripe a refusé la session de paiement ({response.status_code})."
             )
         body = response.json()
-        return CheckoutSession(session_id=body["id"], url=body["url"])
+        return CheckoutSession(session_id=body["id"], client_secret=body["client_secret"])
 
     def close_checkout(self, session_id: str) -> str:
         """Ferme une session encore ouverte. Renvoie son état final : « expired » ou « complete ».
@@ -204,7 +209,8 @@ class StripeGateway:
 def payment_gateway() -> PaymentGateway:
     key = getattr(settings, "STRIPE_SECRET_KEY", "")
     secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", "")
-    if key and secret:
+    publishable = getattr(settings, "STRIPE_PUBLISHABLE_KEY", "")
+    if key and secret and publishable:
         return StripeGateway(key, secret)
     return UnconfiguredPaymentGateway()
 

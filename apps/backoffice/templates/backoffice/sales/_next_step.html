@@ -1,0 +1,42 @@
+{% load sbt %}
+{% if next_step %}
+<section class="card gestion-next grid gap-3" aria-labelledby="next-step-title">
+  <p class="kicker !mb-0">Prochaine étape</p>
+  <h2 class="text-lg font-bold" id="next-step-title">{{ next_step.title }}</h2>
+  <p class="text-sm text-muted">{{ next_step.text }}</p>
+  {% if next_step.balance and next_step.balance > 0 and next_step.action == "hand_over" %}
+  <p class="rounded-xl border border-gold/50 bg-ink-3 p-3 text-sm">Commande non réglée : reste {{ next_step.balance|euros:"2" }} à encaisser. <a class="font-semibold hover:text-gold" href="#encaisser">Encaisser</a></p>
+  {% endif %}
+  {% if next_step.action == "confirm" and perms.sales.confirm_order %}
+  <form method="post" action="{% url 'backoffice:order_action' order.id 'confirmer' %}">{% csrf_token %}<button class="btn btn-sm" type="submit"{% if not order.lines %} disabled{% endif %}>Confirmer la commande</button></form>
+  {% elif next_step.action == "prepare" and perms.sales.prepare_fulfillment %}
+  <a class="btn btn-sm justify-self-start" href="#preparation">Aller à la préparation</a>
+  {% elif next_step.action == "ready" and perms.sales.prepare_fulfillment %}
+  <form method="post" action="{% url 'backoffice:fulfillment_action' next_step.fulfillment.id 'prete' %}">{% csrf_token %}<input type="hidden" name="retour" value="commande"><button class="btn btn-sm" type="submit">Commande prête : prévenir le client</button></form>
+  {% elif next_step.action == "pay_before" %}
+  {% if perms.billing.record_payment %}<a class="btn btn-sm justify-self-start" href="#encaisser">Encaisser le règlement</a>{% endif %}
+  {% if perms.sales.override_vehicle_handover and perms.sales.hand_over %}
+  <details class="text-sm">
+    <summary class="cursor-pointer text-muted">Remettre sans paiement complet (dérogation)</summary>
+    <form class="mt-3 grid gap-2" method="post" action="{% url 'backoffice:fulfillment_action' next_step.fulfillment.id 'remettre' %}">{% csrf_token %}<input type="hidden" name="retour" value="commande">
+      {% include "backoffice/components/fields.html" with form=handover_form %}
+      <button class="btn btn-ghost btn-sm justify-self-start" type="submit">Remettre avec dérogation</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if not perms.billing.record_payment and not perms.sales.override_vehicle_handover %}<p class="text-xs text-muted">Cette étape revient à un collaborateur habilité.</p>{% endif %}
+  {% elif next_step.action == "hand_over" and perms.sales.hand_over %}
+  <form class="grid gap-2" method="post" action="{% url 'backoffice:fulfillment_action' next_step.fulfillment.id 'remettre' %}">{% csrf_token %}<input type="hidden" name="retour" value="commande">
+    {% include "backoffice/components/fields.html" with form=handover_form %}
+    <button class="btn btn-sm justify-self-start" type="submit">{% if order.fulfillment_method == "PICKUP" %}Confirmer le retrait par le client{% else %}Confirmer la livraison{% endif %}</button>
+  </form>
+  {% elif next_step.action == "invoice" and perms.billing.prepare_invoice %}
+  <a class="btn btn-sm justify-self-start" href="#facturer">Aller à la facturation</a>
+  {% elif next_step.action == "pay" and perms.billing.record_payment %}
+  <p class="text-sm">Reste à encaisser : <strong>{{ next_step.balance|euros:"2" }}</strong></p>
+  <a class="btn btn-sm justify-self-start" href="#encaisser">Encaisser le règlement</a>
+  {% else %}
+  <p class="text-xs text-muted">Cette étape revient à un collaborateur habilité.</p>
+  {% endif %}
+</section>
+{% endif %}

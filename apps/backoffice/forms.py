@@ -13,6 +13,18 @@ class GateDecisionForm(forms.Form):
     version = forms.IntegerField(widget=forms.HiddenInput)
 
 
+class TaxRatesForm(forms.Form):
+    """Taux de TVA (enregistrés dans les paramètres de D-11). L'exonéré reste à 0 et n'est pas saisi."""
+
+    standard = forms.DecimalField(
+        label="Taux normal (%)", min_value=0, max_value=100, max_digits=5, decimal_places=2
+    )
+    reduced = forms.DecimalField(
+        label="Taux réduit (%)", min_value=0, max_value=100, max_digits=5, decimal_places=2
+    )
+    version = forms.IntegerField(widget=forms.HiddenInput)
+
+
 class BusinessSettingsForm(forms.Form):
     trade_name = forms.CharField(label="Nom commercial", max_length=120)
     legal_name = forms.CharField(label="Raison sociale", max_length=160, required=False)
@@ -108,20 +120,26 @@ class BusinessSettingsForm(forms.Form):
     )
     cash_limit_non_resident = forms.DecimalField(label="Plafond espèces, non-résident (€)", min_value=0)
     invoice_prefix = forms.RegexField(
-        label="Préfixe des factures (D-12)",
+        label="Préfixe des factures",
         regex=r"^[A-Z0-9]{0,10}$",
         required=False,
-        help_text="Ex. FA → FA-2027-00001. Vide : émission bloquée.",
+        help_text="Ex. FAC → FAC-2026-00001. Obligatoire pour émettre une facture.",
     )
     deposit_prefix = forms.RegexField(
-        label="Préfixe des factures d'acompte", regex=r"^[A-Z0-9]{0,10}$", required=False
+        label="Préfixe des factures d'acompte",
+        regex=r"^[A-Z0-9]{0,10}$",
+        required=False,
+        help_text="Série distincte des factures, ex. FACAC.",
     )
     credit_note_prefix = forms.RegexField(
-        label="Préfixe des avoirs", regex=r"^[A-Z0-9]{0,10}$", required=False
+        label="Préfixe des avoirs",
+        regex=r"^[A-Z0-9]{0,10}$",
+        required=False,
+        help_text="Ex. AV → AV-2026-00001.",
     )
     payment_terms = forms.CharField(label="Conditions de paiement (facture)", max_length=300)
     payment_due_days = forms.IntegerField(label="Échéance de paiement (jours)", min_value=0, max_value=90)
-    tax_exemption_text = forms.CharField(label="Mention d'exonération de TVA (D-11)", max_length=300)
+    tax_exemption_text = forms.CharField(label="Mention d'exonération de TVA", max_length=300)
     late_penalty_text = forms.CharField(
         label="Pénalités de retard (clients professionnels)", widget=forms.Textarea(attrs={"rows": 3})
     )

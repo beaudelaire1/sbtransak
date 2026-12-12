@@ -21,9 +21,12 @@ COMPOSITION = {"storefront", "account", "backoffice"}
 # Dépendances directes autorisées (ARCHITECTURE.md §4.2). Les transitives le sont aussi.
 # Complément (DECISIONS.md) : les modules de composition account et backoffice lisent aussi notifications
 # (centre de notifications, SPEC §10.2 et §10.3). Aucun cycle : notifications est en couche 6.
+# Complément (DECISIONS.md, 2026-12-12) : einvoicing, facture électronique, ne dépend que de core ;
+# billing lui transmet un document figé.
 DIRECT = {
     "core": set(),
     "identity": {"core"},
+    "einvoicing": {"core"},
     "parties": {"identity"},
     "autodata": {"core"},
     "content": {"core"},
@@ -35,7 +38,7 @@ DIRECT = {
     "registry": {"parties", "catalog"},
     "crm": {"parties", "catalog"},
     "sales": {"inventory", "parties", "vehicles", "crm", "content"},
-    "billing": {"sales"},
+    "billing": {"sales", "einvoicing"},
     "notifications": {"billing"},
     "reporting": {"billing", "procurement"},
     "storefront": {"reporting"},

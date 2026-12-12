@@ -2,6 +2,7 @@ from typing import Any
 
 from apps.core import time
 from apps.core.domain.gates import GateStatus
+from apps.core.domain.tax_rates import TAX_GATE, validate_tax_parameters
 from apps.core.errors import BusinessRuleViolation, StaleObject
 from apps.core.models import DecisionGate
 from apps.core.usecase import UseCaseContext, use_case
@@ -16,6 +17,8 @@ def decide_gate(
     expected_version: int,
     parameters: dict[str, Any] | None = None,
 ) -> DecisionGate:
+    """Tranche (ou révise) un verrou. Sans `parameters`, les paramètres déjà saisis sont conservés
+    (taux de TVA de D-11 réglés avant la décision, par exemple)."""
     decision = decision.strip()
     if not decision:
         raise BusinessRuleViolation("decision_required", "Saisissez la décision retenue.", field="decision")
@@ -24,7 +27,8 @@ def decide_gate(
         raise StaleObject()
     before = {"status": gate.status, "decision": gate.decision}
     gate.decision = decision
-    gate.parameters = parameters or {}
+    if parameters is not None:
+        gate.parameters = validate_tax_parameters(parameters) if code == TAX_GATE else parameters
     gate.decided_by = ctx.actor
     gate.decided_at = time.now()
     gate.version += 1

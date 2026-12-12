@@ -1,4 +1,5 @@
 {% extends "layouts/public.html" %}
+{% load l10n %}
 {% block title %}Validation de la commande — {{ business.trade_name }}{% endblock %}
 {% block content %}
 <section class="wrap page-head pb-6">
@@ -39,7 +40,7 @@
   <form method="post" class="card grid content-start gap-4" aria-label="Validation">
     {% csrf_token %}
     <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
-    <input type="hidden" name="expected_total" value="{{ cart.total }}">
+    <input type="hidden" name="expected_total" value="{{ cart.total|unlocalize }}">
     <input type="hidden" name="cgv_version" value="{{ cgv.id }}">
     <label class="text-sm font-semibold" for="notes">Remarque pour le conseiller (facultatif)</label>
     <textarea id="notes" name="notes" rows="3" class="form-control" maxlength="2000">{{ notes }}</textarea>

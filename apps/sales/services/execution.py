@@ -106,7 +106,12 @@ def cancel_fulfillment(ctx: UseCaseContext, *, fulfillment_id: UUID, reason: str
 def hand_over(
     ctx: UseCaseContext, *, fulfillment_id: UUID, recipient_name: str, override_reason: str = ""
 ) -> Fulfillment:
-    """SAL-13, SAL-14 : consomme les allocations, sort le stock, fige le coût ; véhicule : commande soldée."""
+    """SAL-13, SAL-14 : consomme les allocations, sort le stock, fige le coût.
+
+    BR-14, étendue à toute commande (décision du 2026-12-11, DECISIONS.md) : les articles, véhicules
+    comme pièces, ne sont remis qu'une fois la commande soldée. Seule une dérogation motivée, avec la
+    permission `sales.override_vehicle_handover` (direction), lève le blocage ; elle est auditée.
+    """
     f = Fulfillment.objects.select_for_update().select_related("order").get(pk=fulfillment_id)
     order = Order.objects.select_for_update().get(pk=f.order_id)
     if order.status != OrderStatus.CONFIRMED:
@@ -116,19 +121,18 @@ def hand_over(
             "recipient", "Indiquez le nom de la personne qui reçoit.", field="recipient_name"
         )
     lines = list(f.lines.select_related("order_line"))
-    if any(fl.order_line.kind_snapshot == "VEHICLE" for fl in lines):
-        balance = order.total - hooks.billing().net_paid(order.pk)
-        if balance > 0:
-            if not override_reason.strip():
-                raise BusinessRuleViolation(
-                    "vehicle_unpaid",
-                    f"Commande non soldée (reste {balance} €) : un véhicule n'est remis "
-                    "qu'une fois payé (BR-14).",
-                )
-            if not ctx.has_perm("sales.override_vehicle_handover"):
-                raise PermissionDenied("sales.override_vehicle_handover")
-            f.override_reason = override_reason.strip()[:300]
-            ctx.audit(f, override=f.override_reason, balance=str(balance))
+    balance = order.total - hooks.billing().net_paid(order.pk)
+    if balance > 0:
+        if not override_reason.strip():
+            raise BusinessRuleViolation(
+                "order_unpaid",
+                f"Commande non soldée (reste {balance} €) : les articles ne sont remis qu'une fois la "
+                "commande payée, sauf dérogation motivée de la direction.",
+            )
+        if not ctx.has_perm("sales.override_vehicle_handover"):
+            raise PermissionDenied("sales.override_vehicle_handover")
+        f.override_reason = override_reason.strip()[:300]
+        ctx.audit(f, override=f.override_reason, balance=str(balance))
     for fl in lines:
         line = fl.order_line
         if not line.allocation_id:

@@ -165,3 +165,108 @@ Les secrets vivent dans les variables d'environnement Coolify ; le fichier compo
 - **Verrouillage par compte** (5 échecs en 5 minutes) : conservé volontairement. Il protège contre la force
   brute ; le revers (un tiers peut bloquer un compte 5 minutes) est accepté, la réinitialisation par e-mail
   restant possible.
+
+## Paiement par carte intégré à la page (2026-12-11)
+
+- Demande du client : aucune rupture de charte au paiement. Stripe Checkout passe en mode intégré
+  (`ui_mode=elements`, API `2026-11-18.endive`) : le formulaire de carte (Payment Element) s'affiche dans
+  notre page `/paiement/<jeton>/`, habillé en noir et or (Appearance API, `static/js/payment.js`).
+- La carte reste saisie dans des cadres servis par Stripe (PCI SAQ A) ; 3-D Secure et Link sont gérés par Stripe.js.
+- La politique CSP n'est élargie aux hôtes Stripe que sur la page de paiement (`PAYMENT_CSP`, `csp_override`).
+- Le règlement n'est toujours créé que par le webhook signé ; `return_url` mène à la page « merci ».
+- Polices : le formulaire utilise Inter si elle est installée, sinon la police système (pas de Google Fonts, RGPD).
+
+## Parcours de commande et suivi client (2026-12-11)
+
+- Demande du client : des intitulés compréhensibles en gestion, et un espace client qui suit la commande.
+- Frise en 5 étapes, commune au client et à la gestion (`apps/sales/domain/progress.py`) : commande reçue,
+  confirmée, prête à retirer ou à livrer, retirée ou livrée, terminée. Les dates viennent de l'historique
+  des statuts.
+- Page commande en gestion : un encadré « Prochaine étape » propose une seule action, dans l'ordre du
+  parcours ; les autres actions restent accessibles en dessous.
+- Libellés : la commande « Soumise » devient « À confirmer » ; l'exécution « Planifiée » devient
+  « En préparation » (migration `sales.0004`, choix seulement). Le terme « Exécution » est remplacé à
+  l'écran par « Retrait » ou « Livraison » selon le mode, et l'onglet par « Retraits et livraisons ».
+
+## Remise après paiement complet, pour toute commande (2026-12-11)
+
+- Décision du client (directeur) : aucune commande, pièces comprises, n'est remise au client avant son
+  paiement complet.
+- BR-14, jusqu'ici limitée aux véhicules, s'applique à toute commande : `sales.hand_over` refuse la remise
+  tant qu'il reste un montant à payer (code `order_unpaid`).
+- Dérogation : possible avec un motif écrit et la permission `sales.override_vehicle_handover` (direction ;
+  le nom de code est conservé, sans migration de permission). Elle est auditée avec le reste dû.
+- Ordre du parcours de gestion : confirmer, préparer, prévenir le client, encaisser, remettre, facturer.
+  Une commande prête et non soldée affiche « Encaisser avant la remise » dans « Prochaine étape ».
+- Le règlement est enregistré avant toute facture ; il est affecté aux factures à leur émission (BIL-07).
+  BIL-05 (facture d'acompte pour un acompte encaissé) n'est ni imposé ni signalé par le code : point à
+  valider avec l'expert-comptable pour un paiement encaissé avant la facture finale.
+
+## Facturation sans verrou D-11 / D-12 (2026-12-11)
+
+- Décision du client (directeur) : il fixe lui-même la TVA et la numérotation des factures, sans
+  validation préalable par un expert-comptable. Le logiciel ne bloque plus la facturation en attendant
+  D-11 et D-12.
+- TVA (D-11) : taux réglables dans /gestion/ › Paramètres › TVA, par catégorie fiscale de l'article :
+  taux normal et taux réduit de 0 à 100 % (deux décimales au plus), exonéré toujours à 0. Défauts : 0 / 0 / 0.
+  Les taux sont enregistrés dans `DecisionGate(D-11).parameters` (`{"rates": {...}}`), validés côté serveur
+  par `apps.core.domain.tax_rates` (clé inconnue refusée), audités (`decision_gate.tax_rates`) et protégés
+  par la version. Le moteur de taxes les lit que le verrou soit tranché ou non. Trancher D-11 sans
+  paramètres conserve les taux saisis.
+- Un changement de taux ne vaut que pour les prochains chiffrages : le taux reste figé sur les lignes de
+  devis et de commande déjà chiffrées et sur les factures émises.
+- La mention d'exonération (« TVA non applicable, art. 294 du CGI. » par défaut) reste éditable dans les
+  paramètres et s'imprime quand la TVA d'un document vaut 0.
+- Numérotation (D-12) : FAC pour les factures, AV pour les avoirs, préfixe d'acompte distinct (FACAC), soit
+  FAC-2026-00001, AV-2026-00001, FACAC-2026-00001. Une série continue par type et par année, sans trou.
+- L'émission n'exige plus que les données obligatoires de la facture : préfixes (facture, acompte, avoir),
+  raison sociale, SIRET et adresse du vendeur. Le message indique quoi remplir et où
+  (« Renseignez le SIRET dans Paramètres › Entreprise. »).
+- Écran Paramètres : D-11 et D-12 s'affichent « Réglée par la direction », avec le renvoi vers le réglage ;
+  elles ne comptent plus parmi les décisions en attente du tableau de bord. SPEC.md n'est pas modifié.
+
+## Factures : mise en forme et Factur-X repris du studio (2026-12-12)
+
+- Demande du client : reprendre et adapter les modules `factures` (mise en forme) et `einvoicing`
+  (facture électronique) du projet Trait d'Union Studio. Le projet du studio n'est pas modifié.
+- Mise en forme : `billing/pdf/invoice.html` suit la structure du gabarit du studio (en-tête, bandeau
+  dates et montant, blocs vendeur et client, statut, tableau des lignes, ventilation de TVA, totaux et
+  montant en toutes lettres, conditions de paiement, mentions, pied de page). Couleurs et polices SB Transak
+  (noir #07080A, or #D6A53A, Space Grotesk et Inter servies depuis `static/`), logo texte « SB TRANSAK
+  GUYANE » faute de fichier logo. Pied de page répété sur chaque page avec la pagination ; l'en-tête du
+  tableau se répète. Même gabarit pour facture, facture d'acompte et avoir. Aucun nom, logo ni couleur du
+  studio. Le gabarit commun `pdf/base.html` (devis, bon de commande, livre de police) n'est pas touché.
+- Nouveau module `apps.einvoicing` (couche juste au-dessus de `core`, dont il dépend seul). Complément à
+  ARCHITECTURE §4.2, qui n'est pas modifié : `billing` dépend de `einvoicing` ; contrats import-linter
+  ajoutés (couche, « einvoicing ne dépend que de core », « façade api.py seulement ») et
+  `tests/architecture` mis à jour. `billing` construit un document figé (`EInvoice`) à partir des
+  instantanés de la facture ; `einvoicing` ne lit jamais les modèles de facturation.
+- Émission : le PDF est rendu en PDF/A-3b, le XML CII y est joint (`factur-x.xml`, relation Alternative,
+  métadonnées XMP Factur-X), puis l'empreinte SHA-256 est calculée sur ce fichier final et scellée. Toute
+  erreur de génération annule l'émission : aucun numéro consommé, aucune facture à moitié émise. Un
+  document incohérent (totaux du XML différents de ceux imprimés, catégorie hors champ mêlée à un taux)
+  est refusé avec un message clair.
+- TVA du XML déduite des Paramètres, sans nouveau blocage : taux > 0 → catégorie S ; taux 0 avec la
+  mention « art. 294 » → catégorie O, motif VATEX-EU-O et la mention en clair (Guyane) ; « art. 293 B » →
+  E, VATEX-EU-79-C ; autre mention → E avec la mention. Corrections par rapport au studio : motif en clair
+  et code VATEX dans leurs champs respectifs, ni taux ni N° de TVA en catégorie O, référence à la facture
+  d'origine sur l'avoir, remise de ligne en remise de ligne.
+- Journal de cycle de vie en ajout seul, chaîné par SHA-256 (refus du modèle et déclencheur PostgreSQL) ;
+  premier événement « Émise » à l'émission.
+- Plateformes agréées (B2Brouter, IOPOLE) reprises, désactivées par défaut (`EINVOICING_PDP_PROVIDER`
+  vide) : aucun appel réseau sans configuration. Configurées, elles reçoivent les factures B2B (client avec
+  SIRET) après l'émission ; leurs notifications signées arrivent sur `/webhooks/facturation/<plateforme>/`.
+- Contrôleur de conformité du studio repris (EN 16931, totaux, identifiants, catégories), complété par
+  BR-S-2, BR-O-2 et BR-E-10 / BR-O-10.
+- Non repris : synchronisation Stripe du studio, profils clients du studio, générateur UBL.
+- Limites connues :
+  - conformité PDF/A-3b non garantie sans un passage par veraPDF (non installé) ;
+  - pas de générateur UBL (seul le CII est produit ; le contrôleur sait lire l'UBL) ;
+  - le XML n'est pas validé contre le XSD ni le Schematron officiels EN 16931 : la conformité est obtenue
+    par construction et par le contrôleur interne ;
+  - au taux normal, la règle BR-S-2 exige le N° de TVA du vendeur (Paramètres › Entreprise), aujourd'hui
+    vide : sans lui, le contrôleur signale la facture non conforme, sans bloquer l'émission ;
+  - la TVA par taux est la somme des TVA de ligne arrondies (celle imprimée) ; un écart d'un centime avec
+    base × taux reste possible sur de nombreuses lignes ;
+  - e-reporting des ventes aux particuliers non traité.
+

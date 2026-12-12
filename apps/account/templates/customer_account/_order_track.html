@@ -1,0 +1,13 @@
+{% if progress %}
+<ol class="account-track mt-8" aria-label="Suivi de la commande">
+  {% for step in progress.steps %}
+  <li class="account-track-step{% if step.done %} is-done{% elif step.current %} is-current{% endif %}"{% if step.current %} aria-current="step"{% endif %}>
+    <span class="account-track-dot" aria-hidden="true"></span>
+    <span class="account-track-label">{{ step.label }}</span>
+    <span class="account-track-date">{% if step.at %}{{ step.at|date:"d/m/Y" }}{% elif step.done %}✓{% elif step.current %}En cours{% else %}&nbsp;{% endif %}</span>
+    <span class="sr-only">{% if step.done %}(étape franchie){% elif step.current %}(étape en cours){% else %}(à venir){% endif %}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% if order.status == "CANCELLED" or order.status == "REJECTED" %}<p class="mt-3 text-sm text-muted">Commande {{ progress.headline|lower }} : le suivi s'arrête à la dernière étape franchie.</p>{% endif %}
+{% endif %}
